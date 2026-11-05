@@ -15,6 +15,19 @@ export class PerplexitySearchEngine implements SearchEngine {
   readonly type = 'keyed' as const
   readonly defaultKeyRef = 'PERPLEXITY_API_KEY'
 
+  /**
+   * Perplexity is the one keyed engine with no keyless channel, so it is the
+   * one adapter that has to answer for itself instead of falling back.
+   */
+  async ready(
+    ctx: EngineContext,
+    _llmProvider: string | undefined,
+  ): Promise<boolean> {
+    const keyRef = ctx.engineConfig.keyRef || this.defaultKeyRef
+    const apiKey = await ctx.resolveApiKey(keyRef)
+    return apiKey !== undefined && apiKey.length > 0
+  }
+
   async search(
     request: SearchRequest,
     ctx: EngineContext,

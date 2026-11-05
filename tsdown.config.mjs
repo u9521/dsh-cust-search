@@ -26,9 +26,21 @@ const ID = '@local/dsh-cust-search'
 
 /**
  * Module specifiers the web shell shares into the frozen module table.
- * Mirrors `PLATFORM_MODULES` in `@deepseek-ai/dsh-client-web`; a specifier
- * missing here is INLINED, which is why the gate below refuses unknown
- * `@deepseek-ai/*` imports instead of duplicating a runtime identity.
+ *
+ * This is the seed table the shell builds at boot; a specifier missing here is
+ * INLINED, which is why the gate below refuses unknown `@deepseek-ai/*`
+ * imports instead of duplicating a runtime identity. The list is copied from
+ * the shipped browser bundle, not from a package: the authoritative object is
+ * the `react`/`zod`/`dsh-client-*` map returned by the boot function in
+ * `@deepseek-ai/dsh-web-frontend/dist/assets/index-*.js`.
+ *
+ * Re-check it on every DSH bump by grepping that asset for
+ * `"@deepseek-ai/dsh-client-ui-dockkit"` and reading the object literal around
+ * it. Do not read it out of `@deepseek-ai/dsh-client-web`: that package is not
+ * what serves the page, and a stale copy in node_modules advertises a
+ * different, older table.
+ *
+ * Verified against DSH 0.2.2-rc.1 (11 specifiers).
  */
 const PLATFORM_MODULES = [
   'react',
@@ -36,11 +48,12 @@ const PLATFORM_MODULES = [
   'react-dom',
   'react-dom/client',
   '@deepseek-ai/cordis',
+  'zod',
+  '@tanstack/react-virtual',
+  '@deepseek-ai/dsh-client-store',
   '@deepseek-ai/dsh-client-ui-slots',
-  '@deepseek-ai/dsh-client-web-react',
   '@deepseek-ai/dsh-client-ui-primitives',
-  '@deepseek-ai/dsh-client-ui-attachment',
-  '@deepseek-ai/dsh-client-schema-form',
+  '@deepseek-ai/dsh-client-ui-dockkit',
 ]
 
 /** This package's own extra module-table requests (`dsh.client.external`). */

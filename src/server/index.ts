@@ -1,5 +1,4 @@
 import type { Context } from '@deepseek-ai/cordis'
-import { isCredentialRefName } from '@deepseek-ai/dsh-credentials'
 import type { CredentialRef } from '@deepseek-ai/dsh-credentials'
 // Side-effect type imports: the cordis Context augmentations for `connection`
 // and `storageDomain`.
@@ -22,10 +21,14 @@ export const inject = ['web']
 /**
  * Resolve one credential reference.
  *
- * The credentials seam already layers the managed store over the process
- * environment and `.env` files, so it is the only source for a name inside its
- * grammar. A name outside the grammar has no reference to miss, and a bare
- * environment lookup is the only thing that can answer it.
+ * The credentials seam is the only source, and it is enough: it already layers
+ * the managed store over the process environment and `.env` files, and every
+ * name that layering can hold matches its grammar (`/^[A-Za-z_][A-Za-z0-9_]*$/`
+ * is exactly what a shell can export). The old bare `process.env` branch for
+ * names outside that grammar was therefore unreachable for any reference a
+ * user could actually configure, and it bypassed the managed store's
+ * empty-means-absent rule. DSH 0.2.2 keeps the grammar and the layering
+ * unchanged; the branch is gone rather than carried.
  *
  * @param ctx - context carrying `credentials`.
  * @param keyRef - the reference named by the engine configuration.
@@ -36,7 +39,6 @@ async function resolveCredential(
   keyRef?: string,
 ): Promise<string | undefined> {
   if (!keyRef) return undefined
-  if (!isCredentialRefName(keyRef)) return process.env[keyRef]
 
   try {
     const resolved = await ctx

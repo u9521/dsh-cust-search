@@ -89,11 +89,11 @@ async function describeKey(
   ctx: Context,
   keyRef: string,
 ): Promise<{ hasKey: boolean; keySource: 'credentials' | 'env' | 'none' }> {
+  // Outside the grammar there is no reference to look up, and the seam throws
+  // rather than answering. process.env is not a substitute: a name a shell can
+  // export always matches the grammar, so nothing readable is being hidden.
   if (!isCredentialRefName(keyRef)) {
-    const ambient = process.env[keyRef]
-    return ambient && ambient.length > 0
-      ? { hasKey: true, keySource: 'env' }
-      : { hasKey: false, keySource: 'none' }
+    return { hasKey: false, keySource: 'none' }
   }
 
   const credentials = ctx.get('credentials')
@@ -111,6 +111,9 @@ async function describeKey(
     } catch {}
   }
 
+  // No credentials service in this deployment: the process environment is the
+  // only layer left, and reporting none would claim a key is missing while the
+  // engine happily uses it.
   const ambient = process.env[keyRef]
   return ambient && ambient.length > 0
     ? { hasKey: true, keySource: 'env' }

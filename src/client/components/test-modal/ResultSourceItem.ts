@@ -23,16 +23,24 @@ export function ResultSourceItem({
   const { t } = useI18n()
   const sourceKey = `${engineId}-${sIdx}`
   const [canExpand, setCanExpand] = React.useState<boolean>(false)
-  const snippetRef = React.useRef<HTMLDivElement | null>(null)
+  const bodyRef = React.useRef<HTMLDivElement | null>(null)
+
+  // DSH 0.2.2 split a source's text in two: `snippet` is the short display
+  // excerpt, `summary` is the longer model-facing one that `dsh-tool-web`
+  // forwards to the model (capped by its own `searchSummaryMaxChars`). Both are
+  // rendered because this page exists to show what an engine actually returned;
+  // overflow is measured on the wrapper so whichever text is taller decides
+  // whether the expand affordance appears.
+  const hasBody = Boolean(src.snippet || src.summary)
 
   React.useEffect(() => {
-    const el = snippetRef.current
+    const el = bodyRef.current
     if (!el) return
 
     const checkOverflow = () => {
-      if (!isExpanded && snippetRef.current) {
+      if (!isExpanded && bodyRef.current) {
         const overflows =
-          snippetRef.current.scrollHeight > snippetRef.current.clientHeight + 2
+          bodyRef.current.scrollHeight > bodyRef.current.clientHeight + 2
         setCanExpand(overflows)
       }
     }
@@ -44,7 +52,7 @@ export function ResultSourceItem({
       ro.observe(el)
       return () => ro.disconnect()
     }
-  }, [src.snippet, isExpanded])
+  }, [src.snippet, src.summary, isExpanded])
 
   const handleClick = (ev: React.MouseEvent) => {
     if (!canExpand) return
@@ -90,17 +98,19 @@ export function ResultSourceItem({
         : null,
     ),
     e('div', { className: 'dsh-cs-test-source-url' }, src.url),
-    src.snippet
+    hasBody
       ? e(
           'div',
-          {
-            ref: snippetRef,
-            className: 'dsh-cs-test-source-snippet',
-          },
-          src.snippet,
+          { ref: bodyRef, className: 'dsh-cs-test-source-body' },
+          src.snippet
+            ? e('div', { className: 'dsh-cs-test-source-snippet' }, src.snippet)
+            : null,
+          src.summary
+            ? e('div', { className: 'dsh-cs-test-source-summary' }, src.summary)
+            : null,
         )
       : null,
-    src.snippet && canExpand
+    hasBody && canExpand
       ? e(
           'div',
           { className: 'dsh-cs-test-source-footer' },

@@ -4,7 +4,11 @@ import { CustSearchProvider } from '../src/server/provider.ts'
 import { buildEngineRegistry } from '../src/server/engines/index.ts'
 import { DEFAULT_STORAGE } from '../src/server/domain.ts'
 import type { ConfigStore } from '../src/server/config.ts'
-import type { CustSearchStorage, SearchEngine } from '../src/types.ts'
+import type {
+  CustSearchStorage,
+  EngineContext,
+  SearchEngine,
+} from '../src/types.ts'
 
 const storeOf = (config: CustSearchStorage): ConfigStore => ({
   read: () => config,
@@ -22,9 +26,31 @@ const stub = (
   search: behaviour as SearchEngine['search'],
 })
 
+/**
+ * A stub that answers readiness the way Perplexity does: it has a keyRef and
+ * refuses to run without a value. Declaring `defaultKeyRef` alone is NOT what
+ * makes an engine unready — Tavily, Exa, Keenable, Firecrawl, and Parallel all
+ * declare one and still fall back to a keyless channel — so the stub has to
+ * carry an explicit `ready()`.
+ */
+const keyRequiredStub = (id: string): SearchEngine => ({
+  ...stub(id, async () => ({
+    sources: [{ url: 'https://a' }],
+    truncated: false,
+  })),
+  type: 'keyed',
+  defaultKeyRef: 'STUB_API_KEY',
+  ready: async (ctx) => {
+    const keyRef = ctx.engineConfig.keyRef || 'STUB_API_KEY'
+    const value = await ctx.resolveApiKey(keyRef)
+    return value !== undefined && value.length > 0
+  },
+})
+
 function provider(
   engines: SearchEngine[],
   config: CustSearchStorage = DEFAULT_STORAGE,
+  resolveApiKey: EngineContext['resolveApiKey'] = async () => undefined,
 ) {
   const byId = new Map(engines.map((e) => [e.id, e]))
   return new CustSearchProvider({
@@ -34,7 +60,7 @@ function provider(
       all: () => engines,
       definitions: () => [],
     },
-    resolveApiKey: async () => undefined,
+    resolveApiKey,
     run: async (engine) => {
       try {
         const result = await engine.search(
@@ -135,6 +161,89 @@ test('a blank query is rejected before any engine runs', async () => {
   ])
   await assert.rejects(p.search({ query: '   ', maxResults: 5 }))
   assert.equal(called, false)
+})
+
+test('a chain with no usable engine reports not ready', async () => {
+  const p = provider([keyRequiredStub('keyed')], {
+    ...DEFAULT_STORAGE,
+    enginesOrder: ['keyed'],
+  })
+  assert.equal(await p.ready(undefined), false)
+})
+
+test('one usable engine makes the whole chain ready', async () => {
+  const p = provider(
+    [
+      keyRequiredStub('keyed'),
+      stub('free', async () => ({
+        sources: [{ url: 'https://b' }],
+        truncated: false,
+      })),
+    ],
+    { ...DEFAULT_STORAGE, enginesOrder: ['keyed', 'free'] },
+  )
+  assert.equal(await p.ready(undefined), true)
+})
+
+test('a keyed engine is ready once its reference resolves', async () => {
+  const p = provider(
+    [keyRequiredStub('keyed')],
+    { ...DEFAULT_STORAGE, enginesOrder: ['keyed'] },
+    async () => 'a-secret',
+  )
+  assert.equal(await p.ready('deepseek'), true)
+})
+
+test('an adapter that answers for itself decides its own readiness', async () => {
+  const stubWithReady = (id: string, ready: boolean): SearchEngine => ({
+    ...stub(id, async () => ({
+      sources: [{ url: 'https://a' }],
+      truncated: false,
+    })),
+    ready: async () => ready,
+  })
+  const notReady = provider(
+    [stubWithReady('bridge', false)],
+    { ...DEFAULT_STORAGE, enginesOrder: ['bridge'] },
+    async () => 'a-secret',
+  )
+  assert.equal(await notReady.ready(undefined), false)
+
+  const ready = provider([stubWithReady('bridge', true)], {
+    ...DEFAULT_STORAGE,
+    enginesOrder: ['bridge'],
+  })
+  assert.equal(await ready.ready(undefined), true)
+})
+
+test('a keyRef alone does not make an engine unready', async () => {
+  // Tavily, Exa, Keenable, Firecrawl, and Parallel all declare a defaultKeyRef
+  // and all fall back to a keyless channel. Inferring readiness from the
+  // declaration would hide web_search on a chain that works.
+  const fallbackStub: SearchEngine = {
+    ...stub('fallback', async () => ({
+      sources: [{ url: 'https://a' }],
+      truncated: false,
+    })),
+    type: 'keyed',
+    defaultKeyRef: 'STUB_API_KEY',
+  }
+  const p = provider([fallbackStub], {
+    ...DEFAULT_STORAGE,
+    enginesOrder: ['fallback'],
+  })
+  assert.equal(await p.ready(undefined), true)
+})
+
+test('readiness never throws into the seam', async () => {
+  const p = provider(
+    [keyRequiredStub('keyed')],
+    { ...DEFAULT_STORAGE, enginesOrder: ['keyed'] },
+    async () => {
+      throw new Error('store unreadable')
+    },
+  )
+  assert.equal(await p.ready(undefined), false)
 })
 
 test('the registry is the one the host built', () => {

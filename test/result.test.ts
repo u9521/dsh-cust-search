@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {
   toResult,
   SNIPPET_LIMIT,
+  SUMMARY_LIMIT,
   EngineResultError,
 } from '../src/server/engines/result.ts'
 import type { WebSearchSource } from '../src/types.ts'
@@ -49,6 +50,30 @@ test('snippets are capped at one shared limit', () => {
     row('https://a.example', { snippet: long }),
   ])
   assert.equal(result.sources[0]?.snippet?.length, SNIPPET_LIMIT)
+})
+
+test('a model-facing summary survives shaping uncapped by the snippet limit', () => {
+  const summary = 's'.repeat(SNIPPET_LIMIT + 500)
+  const result = toResult('deepseek', [
+    row('https://a.example', { snippet: 'short', summary }),
+  ])
+  assert.equal(result.sources[0]?.summary, summary)
+  assert.equal(result.sources[0]?.snippet, 'short')
+})
+
+test('a summary is bounded, but far above every consumer cap', () => {
+  assert.ok(SUMMARY_LIMIT > SNIPPET_LIMIT)
+  const result = toResult('deepseek', [
+    row('https://a.example', { summary: 's'.repeat(SUMMARY_LIMIT * 2) }),
+  ])
+  assert.equal(result.sources[0]?.summary?.length, SUMMARY_LIMIT)
+})
+
+test('an empty summary is dropped rather than forwarded as blank', () => {
+  const result = toResult('deepseek', [
+    row('https://a.example', { summary: '' }),
+  ])
+  assert.deepEqual(Object.keys(result.sources[0] ?? {}), ['url'])
 })
 
 test('provider answer text survives shaping', () => {

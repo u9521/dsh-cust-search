@@ -25,6 +25,36 @@ test('every configured default engine resolves', () => {
   assert.equal(registry.get('nope'), undefined)
 })
 
+test('engines without a keyless channel report unready; the rest do not', async () => {
+  const registry = buildEngineRegistry()
+  const ctx = {
+    engineConfig: {},
+    resolveApiKey: async () => undefined,
+  }
+  const unready: string[] = []
+  for (const engine of registry.all()) {
+    if ((await engine.ready?.(ctx, undefined)) === false)
+      unready.push(engine.id)
+  }
+  // Perplexity hard-requires a key. The DeepSeek bridge has no official
+  // provider registered here (no `ctx.web`), so it cannot search either.
+  // Every other engine has a keyless channel and stays ready.
+  assert.deepEqual(unready, ['deepseek', 'perplexity'])
+})
+
+test('the DeepSeek bridge is ready once an official provider is registered', async () => {
+  const official = {
+    id: 'deepseek-search-api',
+    available: () => true,
+    search: async () => ({ sources: [], truncated: false }),
+  }
+  const registry = buildEngineRegistry({
+    searchProviders: new Map([['deepseek-search-api', official]]),
+  })
+  const ctx = { engineConfig: {}, resolveApiKey: async () => undefined }
+  assert.equal(await registry.get('deepseek')?.ready?.(ctx, undefined), true)
+})
+
 test('definitions come from the same instances the runner uses', () => {
   const registry = buildEngineRegistry()
   const definitions = registry.definitions()

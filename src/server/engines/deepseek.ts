@@ -19,8 +19,8 @@ import { toResult } from './result.ts'
  *
  * Both are "the official DeepSeek search", so the engine chain exposes them as
  * one engine and prefers the direct API: it is the cheaper, bounded request, and
- * its sources carry snippets and dates the Messages provider only derives from
- * citations. The list is the whole priority policy, in one place.
+ * its sources carry snippets, summaries, and dates the Messages provider only
+ * derives from citations. The list is the whole priority policy, in one place.
  */
 const OFFICIAL_PROVIDER_IDS = [
   'deepseek-search-api',
@@ -54,6 +54,27 @@ export class DeepSeekBridgeEngine implements SearchEngine {
    */
   constructor(lookup: OfficialProviderLookup = () => undefined) {
     this.lookup = lookup
+  }
+
+  /**
+   * Whether the official provider could authenticate right now.
+   *
+   * The credential is the official provider's, not this plugin's, so the
+   * question is forwarded rather than guessed: DSH 0.2.2 gave providers an
+   * optional `ready(llmProvider)` hook and `dsh-web-deepseek-api` implements
+   * it, including the account-token route this plugin cannot see. A provider
+   * without the hook counts as ready, which is the seam's own rule.
+   *
+   * No official provider registered means no search is possible, so the
+   * bridge reports not-ready instead of letting the chain claim it can search.
+   */
+  async ready(
+    _ctx: EngineContext,
+    llmProvider: string | undefined,
+  ): Promise<boolean> {
+    const official = this.lookup()
+    if (!official) return false
+    return (await official.ready?.(llmProvider)) ?? true
   }
 
   async search(

@@ -10,6 +10,7 @@ import type {
 } from '../types.ts'
 import type { ConfigStore } from './config.ts'
 import { DEFAULT_STORAGE } from './domain.ts'
+import { engineChainReady } from './engines/index.ts'
 
 export const CUST_SEARCH_PROVIDER_ID = 'cust-search'
 
@@ -57,6 +58,39 @@ export class CustSearchProvider implements WebSearchProvider {
 
   available(): boolean {
     return true
+  }
+
+  /**
+   * Whether the chain could authenticate a search for this chat route.
+   *
+   * DSH 0.2.2 asks this before it advertises `web_search`, so a chain whose
+   * every configured engine is missing its credential hides the tool instead of
+   * failing after the model picks it. The chain is a fallback list, so one
+   * usable engine is enough — {@link engineChainReady} owns that rule.
+   *
+   * Configuration only: nothing here makes a network call, and an unreadable
+   * credential store answers "not ready" rather than throwing into the seam.
+   *
+   * @param llmProvider - the chat route of the model request, when known.
+   * @returns whether at least one configured engine could send a search.
+   */
+  async ready(llmProvider: string | undefined): Promise<boolean> {
+    const storage = this.options.config.read()
+    try {
+      return await engineChainReady(
+        this.options.engines,
+        storage,
+        this.options.resolveApiKey,
+        llmProvider,
+      )
+    } catch (error) {
+      this.options.logger?.warn?.(
+        `cust-search: readiness check failed (${
+          error instanceof Error ? error.message : String(error)
+        }), reporting not ready`,
+      )
+      return false
+    }
   }
 
   async search(

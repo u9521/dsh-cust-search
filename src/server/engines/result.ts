@@ -16,6 +16,19 @@ import type { WebSearchResult, WebSearchSource } from '../../types.ts'
 export const SNIPPET_LIMIT = 300
 
 /**
+ * Longest `summary` this module forwards untouched.
+ *
+ * A summary is the model-facing excerpt, not the display one: DSH 0.2.2's seam
+ * documents it as "longer excerpt suited to model reading; consumers bound its
+ * length" and `dsh-tool-web` applies its own `searchSummaryMaxChars` cap (800
+ * by default) on the way out. Capping it here at {@link SNIPPET_LIMIT} would
+ * re-flatten the only field that carries more text than a snippet. This bound
+ * exists solely so one runaway provider cannot hand the seam an unbounded
+ * string; it is deliberately far above every consumer cap.
+ */
+export const SUMMARY_LIMIT = 4000
+
+/**
  * An adapter failed in a way the user can act on.
  *
  * Distinguishing this from a transport failure lets the caller skip an engine
@@ -38,7 +51,8 @@ export class EngineResultError extends Error {
  * @param engineId - the engine the rows came from, used in the failure message.
  * @param sources - raw rows; URLs are required, everything else is optional.
  * @param content - provider-generated answer text, when the adapter has one.
- * @returns a deduplicated, snippet-capped, non-empty result.
+ * @returns a deduplicated, snippet-capped, non-empty result that keeps the
+ *   provider's model-facing `summary` when it has one.
  * @throws {EngineResultError} when no row carries a URL.
  */
 export function toResult(
@@ -57,6 +71,9 @@ export function toResult(
       ...(source.title ? { title: source.title } : {}),
       ...(source.snippet
         ? { snippet: source.snippet.slice(0, SNIPPET_LIMIT) }
+        : {}),
+      ...(source.summary
+        ? { summary: source.summary.slice(0, SUMMARY_LIMIT) }
         : {}),
       ...(source.publishedAt ? { publishedAt: source.publishedAt } : {}),
     })

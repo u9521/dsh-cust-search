@@ -298,6 +298,14 @@ export const TEST_MODAL_CSS = `
   user-select: text;
   cursor: text;
 }
+.dsh-cs-test-source-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+  user-select: text;
+  cursor: text;
+}
 .dsh-cs-test-source-snippet {
   font-size: 12px;
   color: var(--dsw-alias-label-secondary);
@@ -309,7 +317,21 @@ export const TEST_MODAL_CSS = `
   user-select: text;
   cursor: text;
 }
-.dsh-cs-test-source-item.expanded .dsh-cs-test-source-snippet {
+/* The model-facing excerpt is secondary to the display snippet: same size,
+   dimmer, and never clamped wider than the snippet above it until expanded. */
+.dsh-cs-test-source-summary {
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+  line-height: 18px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  user-select: text;
+  cursor: text;
+}
+.dsh-cs-test-source-item.expanded .dsh-cs-test-source-snippet,
+.dsh-cs-test-source-item.expanded .dsh-cs-test-source-summary {
   display: block;
   -webkit-line-clamp: unset;
   -webkit-box-orient: unset;

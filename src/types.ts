@@ -118,6 +118,21 @@ export interface SearchEngine {
     ctx: EngineContext,
     signal: AbortSignal,
   ): Promise<WebSearchResult>
+  /**
+   * Whether this engine could authenticate a search right now.
+   *
+   * Configuration only — no network. The web seam added this as an optional
+   * provider hook in DSH 0.2.2 so a tool can disappear from the model's list
+   * instead of failing after the model picks it; the engine chain forwards the
+   * question here and only reports ready when at least one engine answers yes.
+   *
+   * Omitted means "always ready", which is why every keyless adapter omits it
+   * and the provider falls back to a key check for the keyed ones.
+   *
+   * @param ctx - this engine's configuration and credential resolver.
+   * @param llmProvider - the chat route of the model request, when known.
+   */
+  ready?(ctx: EngineContext, llmProvider: string | undefined): Promise<boolean>
 }
 
 export interface GetConfigResponse {
