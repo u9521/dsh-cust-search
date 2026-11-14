@@ -99,15 +99,15 @@ export function apply(ctx: Context): void {
     const engines = buildEngineRegistry(ctx.web)
 
     // Say so when the seam will not select this plugin. The official Web search
-    // page writes the same `web.searchProvider` field the bundle patch pins, and
-    // the profile layer outranks it, so a switch flipped there silently takes
-    // this plugin out of the chain. A warning beats a search that quietly runs
-    // through a different provider.
+    // and fetch page writes the same `web.searchProvider` field the bundle patch
+    // pins, and the profile layer outranks it, so a switch flipped there silently
+    // takes this plugin out of the chain. A warning beats a search that quietly
+    // runs through a different provider.
     const selected = selectedSearchProviderOf(ctx.web)
     if (selected !== undefined && selected !== CUST_SEARCH_PROVIDER_ID) {
       logger.warn(
         `cust-search: web.searchProvider is "${selected}", so this plugin will not receive searches. ` +
-          'Set it back to "cust-search" (Plugins > Built-in plugin settings > Web search, or the web entry in cordis.patch.yml) to re-enable the engine chain.',
+          'Set it back to "cust-search" (Plugins > Built-in plugin settings > Web search and fetch, or the web entry in cordis.patch.yml) to re-enable the engine chain.',
       )
     }
 

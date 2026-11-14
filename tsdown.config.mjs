@@ -40,7 +40,8 @@ const ID = '@local/dsh-cust-search'
  * what serves the page, and a stale copy in node_modules advertises a
  * different, older table.
  *
- * Verified against DSH 0.2.2-rc.1 (11 specifiers).
+ * Verified against DSH 0.2.2-rc.3 (11 specifiers; byte-identical across rc.1,
+ * rc.2, and rc.3 — the shell's table has not moved since the 0.2.2 line opened).
  */
 const PLATFORM_MODULES = [
   'react',

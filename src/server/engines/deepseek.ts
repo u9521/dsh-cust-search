@@ -29,6 +29,12 @@ const OFFICIAL_PROVIDER_IDS = [
 
 /** The slice of the web runtime this bridge reads. */
 interface WebProviderRegistry {
+  /**
+   * The private registry map. DSH 0.2.2 added a public `listProviders()`,
+   * but it returns only `{ id, title?, description? }` — enough to answer "is a
+   * provider registered", never enough to *call* one, which is what this bridge
+   * needs. So the map stays the primary read.
+   */
   searchProviders?: Map<string, WebSearchProvider>
   config?: { searchProvider?: { get?: () => unknown } }
 }

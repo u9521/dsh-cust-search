@@ -251,3 +251,23 @@ test('the registry is the one the host built', () => {
   assert.ok(registry.get('tavily'))
   assert.equal(registry.all().length, 11)
 })
+/**
+ * DSH 0.2.2 added `title`/`description` to `WebSearchProvider` and made
+ * `listProviders()` the source of the official settings page's provider menus.
+ * A plugin provider without them shows up there as its bare id, so these two
+ * fields are user-visible behavior, not decoration.
+ */
+test('the provider declares the picker metadata the 0.2.2 seam added', () => {
+  const p = provider([])
+  assert.equal(p.title, 'Custom Web Search')
+  assert.ok(
+    typeof p.description === 'object' &&
+      p.description !== null &&
+      typeof p.description.en === 'string' &&
+      p.description.en.length > 0,
+    'description must be localized text with a required en entry',
+  )
+  // A zh entry, when present, must be a real translation rather than a copy.
+  assert.ok(typeof p.description.zh === 'string' && p.description.zh.length > 0)
+  assert.notEqual(p.description.zh, p.description.en)
+})

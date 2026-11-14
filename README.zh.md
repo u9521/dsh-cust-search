@@ -1,7 +1,7 @@
 # dsh-cust-search
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![DSH Compatibility](https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.1-brightgreen.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH Compatibility](https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.3-brightgreen.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![Node Version](https://img.shields.io/badge/Node-%5E22.19%20%7C%7C%20%3E%3D24-blue.svg)](https://nodejs.org/)
 
 [English](README.md) | 中文
@@ -35,7 +35,7 @@ DeepSeek Harness (DSH) WebUI 多引擎顺序搜索插件，按顺序尝试多个
 | **Parallel** | `parallel` | `Keyed` | `PARALLEL_API_KEY` | AI 目标检索，无 Key 走免认证 Streamable HTTP MCP |
 | **Perplexity** | `perplexity` | `Keyed` | `PERPLEXITY_API_KEY` | Sonar 大模型生成式检索，带引用来源 |
 
-> `deepseek` 直连引擎复用官方 DeepSeek 提供方。DSH 0.2.2-rc.1 提供两个：`deepseek-search-api`（单次直连 Search API 请求，不产生模型调用，可指定结果数）与 `deepseek-official`（一次 Messages 调用，走原生 `web_search` 服务端工具）。引擎优先用直连 API，回退到 Messages 搜索；只有当另一个提供方自报可用时才会跳过不可用者——两者都没配 Key 时仍会选中一个，以便报出「缺少哪个 Key」而不是「什么都没注册」。`@deepseek-ai/dsh-web` 未公开「按 ID 取 provider」的接口，因此该引擎直接读取 web 运行时的 provider 注册表（收敛在 `src/server/engines/deepseek.ts` 一处）；若该内部结构变化，引擎会降级为「不可用」而不是让整个搜索失败。
+> `deepseek` 直连引擎复用官方 DeepSeek 提供方。DSH 0.2.2 提供两个：`deepseek-search-api`（单次直连 Search API 请求，不产生模型调用，可指定结果数）与 `deepseek-official`（一次 Messages 调用，走原生 `web_search` 服务端工具）。引擎优先用直连 API，回退到 Messages 搜索；只有当另一个提供方自报可用时才会跳过不可用者——两者都没配 Key 时仍会选中一个，以便报出「缺少哪个 Key」而不是「什么都没注册」。`@deepseek-ai/dsh-web` 未公开「按 ID 取 provider」的接口，因此该引擎直接读取 web 运行时的 provider 注册表（收敛在 `src/server/engines/deepseek.ts` 一处）；若该内部结构变化，引擎会降级为「不可用」而不是让整个搜索失败。
 
 ---
 
@@ -43,7 +43,7 @@ DeepSeek Harness (DSH) WebUI 多引擎顺序搜索插件，按顺序尝试多个
 
 | 插件版本 | 兼容 DSH 版本 | 说明 |
 | :--- | :--- | :--- |
-| **main（当前）** | **`>= 0.2.2-rc.1`** | 桥接两个官方 DeepSeek 提供方（优先 `deepseek-search-api`）；透传 0.2.2 新增的模型可读字段 `WebSearchSource.summary`，并实现可选的 `WebSearchProvider.ready()`：当整条引擎链都缺密钥时隐藏 `web_search`，而不是等模型调用后才失败；使用类型化 `ctx.slots`、`credentials.describe()` 判断密钥状态、`ctx.storage.domain` 持久化配置；由 `cordis.patch.yml` 声明式固定 `web.searchProvider` |
+| **main（当前）** | **`>= 0.2.2-rc.3`** | 桥接两个官方 DeepSeek 提供方（优先 `deepseek-search-api`）；透传 0.2.2 新增的模型可读字段 `WebSearchSource.summary`，并实现可选的 `WebSearchProvider.ready()`：当整条引擎链都缺密钥时隐藏 `web_search`，而不是等模型调用后才失败；声明 0.2.2 新增的 `title`/`description` 选择器元数据，使其在官方提供方菜单中按名称而不是裸 id 出现；使用类型化 `ctx.slots`、`credentials.describe()` 判断密钥状态、`ctx.storage.domain` 持久化配置；由 `cordis.patch.yml` 声明式固定 `web.searchProvider` |
 
 ---
 

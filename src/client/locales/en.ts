@@ -88,7 +88,7 @@ export const en = {
     'Tested {total} engines: {success} succeeded, {failed} failed',
   'engines.deepseek.name': 'DeepSeek Official',
   'engines.deepseek.description':
-    'Bridge to the official DeepSeek search providers, preferring the direct Search API and falling back to Messages web_search. Configure the key and endpoint in the official Web search settings.',
+    'Bridge to the official DeepSeek search providers, preferring the direct Search API and falling back to Messages web_search. Configure the key and endpoint in the official Web search and fetch settings.',
   'engines.bing.name': 'Bing Search',
   'engines.bing.description':
     'Microsoft Bing web search with locale and market support',

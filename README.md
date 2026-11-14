@@ -1,7 +1,7 @@
 # dsh-cust-search
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![DSH Compatibility](https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.1-brightgreen.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH Compatibility](https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.3-brightgreen.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![Node Version](https://img.shields.io/badge/Node-%5E22.19%20%7C%7C%20%3E%3D24-blue.svg)](https://nodejs.org/)
 
 English | [中文](README.zh.md)
@@ -35,7 +35,7 @@ Custom Web Search plugin for DeepSeek Harness (DSH) WebUI. Searches through conf
 | **Parallel** | `parallel` | `Keyed` | `PARALLEL_API_KEY` | AI search; anonymous Streamable HTTP MCP when keyless |
 | **Perplexity** | `perplexity` | `Keyed` | `PERPLEXITY_API_KEY` | Sonar generative search with source citations |
 
-> The `deepseek` bridge reuses the official DeepSeek providers. DSH 0.2.2-rc.1 ships two: `deepseek-search-api` (one direct Search API request, no model turn, takes a result count) and `deepseek-official` (a Messages turn with the native `web_search` server tool). The bridge prefers the direct API and falls back to Messages search, skipping a registered provider only while another one reports itself usable — with neither configured it still picks one, so the missing-key error names the key instead of claiming nothing is registered. `@deepseek-ai/dsh-web` exposes no public "provider by id" accessor, so the bridge reads the web runtime's provider registry directly (one adapter, `src/server/engines/deepseek.ts`) and degrades to "engine unavailable" if that internal shape changes.
+> The `deepseek` bridge reuses the official DeepSeek providers. DSH 0.2.2 ships two: `deepseek-search-api` (one direct Search API request, no model turn, takes a result count) and `deepseek-official` (a Messages turn with the native `web_search` server tool). The bridge prefers the direct API and falls back to Messages search, skipping a registered provider only while another one reports itself usable — with neither configured it still picks one, so the missing-key error names the key instead of claiming nothing is registered. `@deepseek-ai/dsh-web` exposes no public "provider by id" accessor, so the bridge reads the web runtime's provider registry directly (one adapter, `src/server/engines/deepseek.ts`) and degrades to "engine unavailable" if that internal shape changes.
 
 ---
 
@@ -43,7 +43,7 @@ Custom Web Search plugin for DeepSeek Harness (DSH) WebUI. Searches through conf
 
 | Plugin Version | Compatible DSH Version | Notes |
 | :--- | :--- | :--- |
-| **main (Current)** | **`>= 0.2.2-rc.1`** | Bridges both official DeepSeek providers (`deepseek-search-api` preferred); forwards the model-facing `WebSearchSource.summary` the 0.2.2 seam added and implements the optional `WebSearchProvider.ready()` hook so an all-keyless chain hides `web_search` instead of failing after the model picks it; typed `ctx.slots`, `credentials.describe()` for key status, and `ctx.storage.domain` for configuration; `cordis.patch.yml` pins `web.searchProvider` declaratively |
+| **main (Current)** | **`>= 0.2.2-rc.3`** | Bridges both official DeepSeek providers (`deepseek-search-api` preferred); forwards the model-facing `WebSearchSource.summary` the 0.2.2 seam added and implements the optional `WebSearchProvider.ready()` hook so an all-keyless chain hides `web_search` instead of failing after the model picks it; declares the `title`/`description` picker metadata 0.2.2 added so it lists by name in the official provider menu instead of by raw id; typed `ctx.slots`, `credentials.describe()` for key status, and `ctx.storage.domain` for configuration; `cordis.patch.yml` pins `web.searchProvider` declaratively |
 
 ---
 

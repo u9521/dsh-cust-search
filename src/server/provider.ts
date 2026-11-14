@@ -1,4 +1,5 @@
 import { WebError } from '@deepseek-ai/dsh-web'
+import type { LocalizedText } from '@deepseek-ai/dsh-package-manifest'
 import type {
   CustSearchStorage,
   EngineContext,
@@ -49,6 +50,32 @@ export interface ProviderOptions {
  */
 export class CustSearchProvider implements WebSearchProvider {
   readonly id = CUST_SEARCH_PROVIDER_ID
+
+  /**
+   * Display name in the Web search provider menu.
+   *
+   * DSH 0.2.2 added `title`/`description` to `WebSearchProvider` and
+   * `listProviders()` now feeds the official settings page's provider menus
+   * (`ctx.remote.web.listProviders()`); before that the menu could only show
+   * the registered id. Without these two fields this plugin would appear there
+   * as the bare string "cust-search" with no explanation of what it is.
+   */
+  readonly title = 'Custom Web Search'
+
+  /**
+   * Picker blurb: what the chain is, and — the part a user needs — that its
+   * engines and keys are configured here rather than on the official page.
+   *
+   * The settings page appends its own "configure this provider in its own
+   * plugin settings" hint for plugin-registered providers, so this text covers
+   * the chain's behavior instead of repeating that instruction. Translations
+   * are keyed by lowercase language id with a required `en` entry, and the page
+   * resolves them through `ctx.locale.resolveText`.
+   */
+  readonly description: LocalizedText = {
+    en: "Runs your configured engines in order and returns the first usable result. Configure the engines, their order, and their keys on this plugin's own card.",
+    zh: '按你配置的顺序逐个尝试引擎，返回第一个可用的结果。引擎、顺序与密钥都在本插件自己的卡片中配置。',
+  }
 
   private readonly options: ProviderOptions
 
