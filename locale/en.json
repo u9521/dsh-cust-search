@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Custom Web Search",
+    "title": "Custom web search",
     "description": "Multi-engine sequential fallback web search provider with a settings and testing page."
   }
 }

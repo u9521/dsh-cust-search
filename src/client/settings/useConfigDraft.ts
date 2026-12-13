@@ -22,6 +22,15 @@ export interface KeyUpdate {
   value: string
 }
 
+/** Explicit footer notice severity. */
+export type NoticeKind = 'error' | 'warning' | 'success' | 'info'
+
+/** Structured status notice with explicit severity. */
+export interface ConfigNotice {
+  text: string
+  kind: NoticeKind
+}
+
 /** The page's outward state and commands. */
 export interface ConfigDraft {
   /** Current edits; null until the first load finishes. */
@@ -38,6 +47,8 @@ export interface ConfigDraft {
   error: string | null
   /** True after a save the host accepted, until the next edit. */
   justSaved: boolean
+  /** Structured footer notice derived from error, cleared keys, dirty state, or save completion. */
+  notice: ConfigNotice | null
   /** Unsaved credential edits, keyed by engine id. */
   keyUpdates: Record<string, KeyUpdate>
   /** Raw text the user has typed into each engine's key field. */
@@ -307,6 +318,24 @@ export function useConfigDraft(
     }
   }, [draft, keyUpdates, t])
 
+  const notice = React.useMemo<ConfigNotice | null>(() => {
+    if (error) return { text: error, kind: 'error' }
+    if (clearedEngineIds.length > 0) {
+      const names = clearedEngineIds
+        .map((id) => t(`engines.${id}.name`) || id)
+        .join('\u3001')
+      return {
+        text: dirty
+          ? t('header.unsavedWithClearedAndOther', { names })
+          : t('header.unsavedWithClearedOnly', { names }),
+        kind: 'warning',
+      }
+    }
+    if (dirty) return { text: t('header.unsavedChanges'), kind: 'warning' }
+    if (justSaved) return { text: t('header.saveSuccess'), kind: 'success' }
+    return null
+  }, [clearedEngineIds, dirty, error, justSaved, t])
+
   return {
     draft,
     saved,
@@ -315,6 +344,7 @@ export function useConfigDraft(
     saving,
     error,
     justSaved,
+    notice,
     keyUpdates,
     keyInputs,
     clearedEngineIds,

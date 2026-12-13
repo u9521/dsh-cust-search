@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { IconWarningOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconWarningOutlineRegular } from '../common/Icons.ts'
 import type { EngineDefinition } from '../../../types.ts'
 import { useI18n } from '../../i18n.ts'
 

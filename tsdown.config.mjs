@@ -25,23 +25,26 @@ import { fileURLToPath } from 'node:url'
 const ID = '@local/dsh-cust-search'
 
 /**
- * Module specifiers the web shell shares into the frozen module table.
+ * Module specifiers provided to client plugins through the frozen module table.
  *
- * This is the seed table the shell builds at boot; a specifier missing here is
- * INLINED, which is why the gate below refuses unknown `@deepseek-ai/*`
- * imports instead of duplicating a runtime identity. The list is copied from
- * the shipped browser bundle, not from a package: the authoritative object is
- * the `react`/`zod`/`dsh-client-*` map returned by the boot function in
- * `@deepseek-ai/dsh-web-frontend/dist/assets/index-*.js`.
+ * This is the baseline table available to every client plugin; a specifier
+ * missing here is INLINED unless listed in `dsh.client.external`, which is why
+ * the purity gate below refuses unknown `@deepseek-ai/*` imports instead of
+ * duplicating a runtime identity.
  *
- * Re-check it on every DSH bump by grepping that asset for
- * `"@deepseek-ai/dsh-client-ui-dockkit"` and reading the object literal around
- * it. Do not read it out of `@deepseek-ai/dsh-client-web`: that package is not
- * what serves the page, and a stale copy in node_modules advertises a
- * different, older table.
+ * In DSH 0.3.0-rc.1:
+ * - `@deepseek-ai/dsh-client-web` (`getStaticModules()`) seeds
+ *   `@deepseek-ai/cordis`, `zod`, and `@deepseek-ai/dsh-client-store`.
+ * - `@deepseek-ai/dsh-client-ui-react` (an `immediately: true` composition row)
+ *   provides `react`, `react/jsx-runtime`, `react-dom`, `react-dom/client`,
+ *   and `@tanstack/react-virtual`.
+ * - `@deepseek-ai/dsh-client-ui-slots`, `@deepseek-ai/dsh-client-ui-primitives`,
+ *   and `@deepseek-ai/dsh-client-ui-dockkit` moved out of static shell linking
+ *   to `immediately: true` dynamic plugin rows in 0.2.3-alpha.2 (declare any
+ *   non-type value imports via `dsh.client.external` / `dsh.client.inject`).
  *
- * Verified against DSH 0.2.2-rc.3 (11 specifiers; byte-identical across rc.1,
- * rc.2, and rc.3 — the shell's table has not moved since the 0.2.2 line opened).
+ * Verified against DSH 0.3.0-rc.1 (`@deepseek-ai/dsh-web-frontend` +
+ * `@deepseek-ai/dsh-client-ui-react` + `@deepseek-ai/dsh/docs/subsystems/client-modules.md`).
  */
 const PLATFORM_MODULES = [
   'react',
@@ -52,9 +55,6 @@ const PLATFORM_MODULES = [
   'zod',
   '@tanstack/react-virtual',
   '@deepseek-ai/dsh-client-store',
-  '@deepseek-ai/dsh-client-ui-slots',
-  '@deepseek-ai/dsh-client-ui-primitives',
-  '@deepseek-ai/dsh-client-ui-dockkit',
 ]
 
 /** This package's own extra module-table requests (`dsh.client.external`). */

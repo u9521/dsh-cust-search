@@ -3,7 +3,7 @@ import {
   IconCheckOutlineRegular,
   IconLoadingOutlineRegular,
   IconWarningOutlineRegular,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '../common/Icons.ts'
 import { useI18n } from '../../i18n.ts'
 import type { EngineTestStatus } from './useEngineTesting.ts'
 

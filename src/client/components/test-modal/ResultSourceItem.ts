@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { IconRightUpOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconRightUpOutlineRegular } from '../common/Icons.ts'
 import type { WebSearchSource } from '../../../types.ts'
 import { useI18n } from '../../i18n.ts'
 

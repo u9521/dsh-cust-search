@@ -4,8 +4,9 @@ import {
   IconLoadingOutlineRegular,
   IconSearchOutlineRegular,
   IconWarningOutlineRegular,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from './common/Icons.ts'
 import { useI18n } from '../i18n.ts'
+import type { ConfigNotice } from '../settings/useConfigDraft.ts'
 
 const e = React.createElement
 
@@ -13,7 +14,7 @@ export interface FooterBarProps {
   onSave: () => void
   saving: boolean
   onOpenTestSearch: () => void
-  message?: string | null
+  notice?: ConfigNotice | null
   enabledCount: number
   totalCount?: number
 }
@@ -22,30 +23,17 @@ export function FooterBar({
   onSave,
   saving,
   onOpenTestSearch,
-  message,
+  notice,
   enabledCount,
   totalCount,
 }: FooterBarProps): React.ReactElement {
   const { t } = useI18n()
 
-  const isError =
-    Boolean(message) &&
-    (message!.includes('失败') ||
-      message!.includes('错误') ||
-      message!.toLowerCase().includes('failed') ||
-      message!.toLowerCase().includes('error'))
-
-  const isWarning =
-    Boolean(message) &&
-    !isError &&
-    (message!.includes('已修改') ||
-      message!.toLowerCase().includes('modified') ||
-      message!.toLowerCase().includes('unsaved') ||
-      message!.includes('未保存'))
-
-  const noticeClass = isError ? 'error' : isWarning ? 'warning' : 'success'
+  const noticeClass = notice?.kind ?? 'success'
   const NoticeIcon =
-    isError || isWarning ? IconWarningOutlineRegular : IconCheckOutlineRegular
+    notice?.kind === 'error' || notice?.kind === 'warning'
+      ? IconWarningOutlineRegular
+      : IconCheckOutlineRegular
 
   const countText =
     totalCount !== undefined
@@ -62,12 +50,12 @@ export function FooterBar({
     e(
       'div',
       { className: 'dsh-cs-footer-left' },
-      message
+      notice
         ? e(
             'div',
             { className: `dsh-cs-footer-notice ${noticeClass}` },
             e(NoticeIcon, { size: 14 }),
-            e('span', null, message),
+            e('span', null, notice.text),
           )
         : e('span', { className: 'dsh-cs-footer-count' }, countText),
     ),

@@ -4,7 +4,7 @@ import {
   IconChevronUpOutlineRegular,
   IconLoadingOutlineRegular,
   IconRefreshOutlineRegular,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '../common/Icons.ts'
 import type { EngineDefinition } from '../../../types.ts'
 import { useI18n } from '../../i18n.ts'
 import { EngineTypeBadge } from '../common/EngineTypeBadge.ts'

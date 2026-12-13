@@ -2,7 +2,7 @@ import * as React from 'react'
 import {
   IconRefreshOutlineRegular,
   IconTrashOutlineRegular,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from './common/Icons.ts'
 import type { EngineDefinition } from '../../types.ts'
 import { useI18n } from '../i18n.ts'
 import type { ConfigDraft } from '../settings/useConfigDraft.ts'

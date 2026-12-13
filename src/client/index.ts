@@ -1,12 +1,13 @@
 import * as React from 'react'
 import type { Context } from '@deepseek-ai/cordis'
-import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 // Side-effect type imports: they bring in the cordis Context augmentation for
 // the typed `slots` registry, the `locale` service, and the
 // `plugins.bundle.config` SlotMap entry.
-import type {} from '@deepseek-ai/dsh-client-runtime/client'
+import type {} from '@deepseek-ai/dsh-client-modules/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { SettingsView } from './components/SettingsView.ts'
 import { I18nProvider, type Translator } from './i18n.ts'
 import { en, zh } from './locales/index.ts'

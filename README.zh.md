@@ -1,8 +1,8 @@
 # dsh-cust-search
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![DSH Compatibility](https://img.shields.io/badge/DSH-%3E%3D0.2.2--rc.3-brightgreen.svg)](https://github.com/deepseek-ai/deepseek-harness)
-[![Node Version](https://img.shields.io/badge/Node-%5E22.19%20%7C%7C%20%3E%3D24-blue.svg)](https://nodejs.org/)
+[![DSH Compatibility](https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.1-brightgreen.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![Node Version](https://img.shields.io/badge/Node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-blue.svg)](https://nodejs.org/)
 
 [English](README.md) | 中文
 
@@ -43,7 +43,7 @@ DeepSeek Harness (DSH) WebUI 多引擎顺序搜索插件，按顺序尝试多个
 
 | 插件版本 | 兼容 DSH 版本 | 说明 |
 | :--- | :--- | :--- |
-| **main（当前）** | **`>= 0.2.2-rc.3`** | 桥接两个官方 DeepSeek 提供方（优先 `deepseek-search-api`）；透传 0.2.2 新增的模型可读字段 `WebSearchSource.summary`，并实现可选的 `WebSearchProvider.ready()`：当整条引擎链都缺密钥时隐藏 `web_search`，而不是等模型调用后才失败；声明 0.2.2 新增的 `title`/`description` 选择器元数据，使其在官方提供方菜单中按名称而不是裸 id 出现；使用类型化 `ctx.slots`、`credentials.describe()` 判断密钥状态、`ctx.storage.domain` 持久化配置；由 `cordis.patch.yml` 声明式固定 `web.searchProvider` |
+| **0.3.0（当前）** | **`>= 0.3.0-rc.1`** | 桥接两个官方 DeepSeek 提供方（优先 `deepseek-search-api`）；透传模型可读字段 `WebSearchSource.summary`，并实现可选的 `WebSearchProvider.ready()`：当整条引擎链都缺密钥时隐藏 `web_search`，而不是等模型调用后才失败；声明 `title`/`description` 选择器元数据，使其在官方提供方菜单中按名称而不是裸 id 出现；使用类型化 `ctx.slots`、`credentials.describe()` 判断密钥状态、`dsh-error` `errorMessage()` 错误格式化及 `ctx.storage.domain` 持久化配置；由 `cordis.patch.yml` 声明式固定 `web.searchProvider` |
 
 ---
 
@@ -83,7 +83,7 @@ dsh plugin --profile web update @local/dsh-cust-search
 ### 环境要求
 
 - **pnpm**：`npm install -g pnpm`
-- **Node.js**：`^22.19 || >=24`
+- **Node.js**：`^24.22.3 || >=26.13.1`
 
 ### 1. 克隆与构建
 

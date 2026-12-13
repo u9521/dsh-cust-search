@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { IconSearchOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconSearchOutlineRegular } from '../common/Icons.ts'
 import type { EngineDefinition, EngineSpecificConfig } from '../../../types.ts'
 import { useI18n } from '../../i18n.ts'
 import { Modal } from '../common/Modal.ts'

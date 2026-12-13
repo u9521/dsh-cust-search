@@ -2,7 +2,7 @@ import * as React from 'react'
 import {
   IconLoadingOutlineRegular,
   IconWarningOutlineRegular,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from './common/Icons.ts'
 import type { EngineDefinition } from '../../types.ts'
 import { useI18n } from '../i18n.ts'
 import { useConfigDraft } from '../settings/useConfigDraft.ts'
@@ -33,21 +33,6 @@ export function SettingsView(): React.ReactElement {
     enginesOrder: config?.enginesOrder ?? [],
     onReorder: draft.reorder,
   })
-
-  const message = React.useMemo(() => {
-    if (draft.error) return draft.error
-    if (draft.clearedEngineIds.length > 0) {
-      const names = draft.clearedEngineIds
-        .map((id) => t(`engines.${id}.name`) || id)
-        .join('\u3001')
-      return draft.dirty
-        ? t('header.unsavedWithClearedAndOther', { names })
-        : t('header.unsavedWithClearedOnly', { names })
-    }
-    if (draft.dirty) return t('header.unsavedChanges')
-    if (draft.justSaved) return t('header.saveSuccess')
-    return null
-  }, [draft.clearedEngineIds, draft.dirty, draft.error, draft.justSaved, t])
 
   if (draft.loading) {
     return e(
@@ -135,7 +120,7 @@ export function SettingsView(): React.ReactElement {
       },
       saving: draft.saving,
       onOpenTestSearch: () => setIsTestModalOpen(true),
-      message,
+      notice: draft.notice,
       enabledCount: config.enginesOrder.length,
       totalCount: draft.definitions.length,
     }),

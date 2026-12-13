@@ -25,7 +25,7 @@ export class DuckDuckGoSearchEngine implements SearchEngine {
     } catch (error) {
       // A budget expiry is terminal: the lite channel would be given the same
       // already-exhausted signal and could only fail again.
-      if (signal.aborted || signal.aborted) throw error
+      if (signal.aborted) throw error
       return await this.searchLite(request, signal)
     }
   }

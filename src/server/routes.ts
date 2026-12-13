@@ -1,6 +1,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import { isCredentialRefName } from '@deepseek-ai/dsh-credentials'
 import type { CredentialRef } from '@deepseek-ai/dsh-credentials'
+import { errorMessage } from '@deepseek-ai/dsh-error'
 // Side-effect type import: the cordis Context augmentation for `connection`.
 import type {} from '@deepseek-ai/dsh-client-connection'
 import type {
@@ -49,7 +50,7 @@ function json(data: unknown, status = 200): Response {
  *
  * All three routes answer the same envelope: `{ ok: true, data }` or
  * `{ ok: false, error }` at status 500. That shape, and the same
- * `instanceof Error` dance, used to be written out once per route.
+ * error formatting used to be written out once per route.
  *
  * @param handler - the route's work.
  * @returns a fetch handler that answers 500 instead of rejecting.
@@ -64,12 +65,59 @@ function route<T extends Request | undefined>(
       return json(
         {
           ok: false,
-          error: error instanceof Error ? error.message : String(error),
+          error: errorMessage(error),
         },
         500,
       )
     }
   }
+}
+
+type JsonBodyResult<T> =
+  { ok: true; data: T } | { ok: false; response: Response }
+
+/**
+ * Parse a JSON object request body, returning HTTP 400 on malformed JSON or
+ * non-object payloads.
+ */
+async function parseJsonBody<T>(request: Request): Promise<JsonBodyResult<T>> {
+  let raw: string
+  try {
+    raw = await request.text()
+  } catch (error) {
+    return {
+      ok: false,
+      response: json(
+        {
+          ok: false,
+          error: `Failed to read request body: ${errorMessage(error)}`,
+        },
+        400,
+      ),
+    }
+  }
+
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    return {
+      ok: false,
+      response: json({ ok: false, error: 'Invalid JSON body' }, 400),
+    }
+  }
+
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return {
+      ok: false,
+      response: json(
+        { ok: false, error: 'Request body must be a JSON object' },
+        400,
+      ),
+    }
+  }
+
+  return { ok: true, data: parsed as T }
 }
 
 /**
@@ -184,8 +232,9 @@ export function registerRoutes(ctx: Context, options: RouteOptions): void {
     methods: ['POST'],
     requestBody: 'buffered',
     fetch: route(async (request) => {
-      const raw = await request.text()
-      const payload = JSON.parse(raw) as SetConfigRequest
+      const parsed = await parseJsonBody<SetConfigRequest>(request)
+      if (!parsed.ok) return parsed.response
+      const payload = parsed.data
 
       const current = options.config.read()
       const updated = {
@@ -234,17 +283,22 @@ export function registerRoutes(ctx: Context, options: RouteOptions): void {
     methods: ['POST'],
     requestBody: 'buffered',
     fetch: route(async (request) => {
-      const raw = await request.text()
-      const payload = JSON.parse(raw) as TestEngineRequest
+      const parsed = await parseJsonBody<TestEngineRequest>(request)
+      if (!parsed.ok) return parsed.response
       const {
         engineId,
         query,
         maxResults = 5,
         engineConfig: overrideConfig,
         tempApiKey,
-      } = payload
+      } = parsed.data
 
-      if (!engineId || typeof query !== 'string' || query.trim().length === 0) {
+      if (
+        typeof engineId !== 'string' ||
+        engineId.trim().length === 0 ||
+        typeof query !== 'string' ||
+        query.trim().length === 0
+      ) {
         return json(
           {
             ok: false,

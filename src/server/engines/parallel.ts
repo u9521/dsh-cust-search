@@ -112,7 +112,7 @@ export class ParallelSearchEngine implements SearchEngine {
         params: {
           protocolVersion: PARALLEL_MCP_PROTOCOL_VERSION,
           capabilities: {},
-          clientInfo: { name: 'dsh-cust-search', version: '0.1.0' },
+          clientInfo: { name: 'dsh-cust-search', version: '0.3.0' },
         },
       },
       undefined,

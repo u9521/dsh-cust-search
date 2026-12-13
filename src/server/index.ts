@@ -107,7 +107,7 @@ export function apply(ctx: Context): void {
     if (selected !== undefined && selected !== CUST_SEARCH_PROVIDER_ID) {
       logger.warn(
         `cust-search: web.searchProvider is "${selected}", so this plugin will not receive searches. ` +
-          'Set it back to "cust-search" (Plugins > Built-in plugin settings > Web search and fetch, or the web entry in cordis.patch.yml) to re-enable the engine chain.',
+          'Set it back to "cust-search" (Plugin Manager > Web search and fetch, web.searchProvider in cordis.patch.yml, or DSH_WEB_SEARCH_PROVIDER) to re-enable the engine chain.',
       )
     }
 

@@ -58,6 +58,9 @@ export const FOOTER_CSS = `
 .dsh-cs-footer-notice.error {
   color: #ef4444;
 }
+.dsh-cs-footer-notice.info {
+  color: var(--dsw-alias-label-secondary);
+}
 .dsh-cs-footer-right {
   display: flex;
   align-items: center;

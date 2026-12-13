@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { IconCloseOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
+import { IconCloseOutlineRegular } from './Icons.ts'
 
 const e = React.createElement
 
