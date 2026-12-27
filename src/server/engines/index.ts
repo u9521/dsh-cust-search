@@ -1,10 +1,10 @@
+import type { WebRuntime } from '@deepseek-ai/dsh-web'
 import type {
   CustSearchStorage,
   EngineContext,
   EngineRegistry,
   SearchEngine,
 } from '../../types.ts'
-import { DEFAULT_STORAGE } from '../domain.ts'
 import { DeepSeekBridgeEngine, officialProviderOf } from './deepseek.ts'
 import { BingSearchEngine } from './bing.ts'
 import { DuckDuckGoSearchEngine } from './duckduckgo.ts'
@@ -92,10 +92,7 @@ export async function engineChainReady(
   resolveApiKey: EngineContext['resolveApiKey'],
   llmProvider: string | undefined,
 ): Promise<boolean> {
-  const order =
-    storage.enginesOrder.length > 0
-      ? storage.enginesOrder
-      : DEFAULT_STORAGE.enginesOrder
+  const order = storage.enginesOrder
 
   for (const engineId of order) {
     const engine = engines.get(engineId)
@@ -109,7 +106,7 @@ export async function engineChainReady(
   return false
 }
 
-export function buildEngineRegistry(web?: unknown): EngineRegistry {
+export function buildEngineRegistry(web?: WebRuntime): EngineRegistry {
   const engines: SearchEngine[] = [
     new DeepSeekBridgeEngine(() => officialProviderOf(web)),
     new BingSearchEngine(),

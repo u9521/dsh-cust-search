@@ -1,11 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import {
-  runEngine,
-  resolveTimeout,
-  DEFAULT_TIMEOUT_MS,
-} from '../src/server/engines/run.ts'
+import { runEngine, resolveTimeout } from '../src/server/engines/run.ts'
 import { toResult } from '../src/server/engines/result.ts'
+import { DEFAULT_STORAGE } from '../src/server/domain.ts'
 import type {
   CustSearchStorage,
   EngineContext,
@@ -50,7 +47,7 @@ test('configuration is the only deadline authority', () => {
   )
   assert.equal(
     resolveTimeout(storage({ defaultTimeout: 0 }), 'stub'),
-    DEFAULT_TIMEOUT_MS,
+    DEFAULT_STORAGE.defaultTimeout,
   )
 })
 

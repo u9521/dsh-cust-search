@@ -3,32 +3,23 @@ import type { CustSearchStorage, EngineDefinition } from '../../types.ts'
 import { fetchConfig, saveConfig } from '../api.ts'
 import { describeApiError } from './apiError.ts'
 
-/**
- * The editable configuration and everything that mutates it.
- *
- * This used to live inline in the settings page: nine `useState` cells and
- * seven handlers, each repeating the same "clear the message, spread the
- * engine's slice" preamble, then threaded through two list components as
- * twelve props. The rule for what counts as a pending key change, and the rule
- * for what counts as dirty, existed only as three `JSON.stringify` comparisons
- * inside a render.
- *
- * @module @local/dsh-cust-search/client/settings/useConfigDraft
- */
-
-/** A credential edit the user has typed but not saved. */
+/** A credential edit the user has typed or marked for removal but not saved. */
 export interface KeyUpdate {
   keyRef: string
   value: string
 }
 
-/** Explicit footer notice severity. */
-export type NoticeKind = 'error' | 'warning' | 'success' | 'info'
+/** Result returned by {@link ConfigDraft.save}. */
+export interface SaveResult {
+  ok: boolean
+  clearedCount: number
+}
 
-/** Structured status notice with explicit severity. */
-export interface ConfigNotice {
-  text: string
-  kind: NoticeKind
+/** Result returned by {@link ConfigDraft.refresh}. */
+export interface RefreshResult {
+  ok: boolean
+  mode: 'full' | 'statusOnly'
+  error?: string
 }
 
 /** The page's outward state and commands. */
@@ -39,42 +30,57 @@ export interface ConfigDraft {
   saved: CustSearchStorage | null
   /** Engine display facts from the host. */
   definitions: EngineDefinition[]
+  /** Host `web.searchProvider` override when explicitly set. */
+  selectedSearchProvider: string | undefined
   /** True until the first load settles. */
   loading: boolean
+  /** True while a manual refresh is in flight. */
+  refreshing: boolean
   /** True while a save is in flight. */
   saving: boolean
-  /** A rejection from the last load or save, already translated. */
-  error: string | null
-  /** True after a save the host accepted, until the next edit. */
-  justSaved: boolean
-  /** Structured footer notice derived from error, cleared keys, dirty state, or save completion. */
-  notice: ConfigNotice | null
+  /** Load error from the initial fetch, already translated. */
+  loadError: string | null
+  /** Save error from the latest save attempt, already translated. */
+  saveError: string | null
   /** Unsaved credential edits, keyed by engine id. */
   keyUpdates: Record<string, KeyUpdate>
   /** Raw text the user has typed into each engine's key field. */
   keyInputs: Record<string, string>
   /** Engine ids whose pending edit would clear a stored credential. */
   clearedEngineIds: string[]
-  /** Whether anything differs from what the host last accepted. */
+  /** Whether any config field, order, or API key input differs from saved. */
   dirty: boolean
-  /** Replace the whole engine order (drag and drop). */
+  /** Whether saving is needed (dirty config or pending credential clears). */
+  hasPendingChanges: boolean
+  /** Replace the whole engine order (drag and drop / move buttons). */
   reorder(order: string[]): void
   /** Enable or disable one engine. */
   setEnabled(engineId: string, enabled: boolean): void
-  /** Replace one engine's full configuration slice. */
+  /** Replace one engine's configuration patch. */
   setEngineConfig(engineId: string, patch: Record<string, unknown>): void
   /** Record a typed credential value for one engine. */
   setKeyInput(engineId: string, value: string, defaultKeyRef?: string): void
+  /** Update an engine's keyRef and keep any pending key update aligned. */
+  setKeyRef(engineId: string, keyRef: string, defaultKeyRef?: string): void
   /** Mark one engine's stored credential for removal on the next save. */
   clearKey(engineId: string, defaultKeyRef?: string): void
   /** Undo a pending removal. */
   undoClearKey(engineId: string): void
   /** Set the global default budget. */
   setDefaultTimeout(ms: number): void
-  /** Persist the draft. Resolves false when the host rejected it. */
-  save(): Promise<boolean>
-  /** Reload from the host, discarding edits. */
+  /** Clear the save error banner. */
+  clearSaveError(): void
+  /** Revert all unsaved edits back to the last saved configuration. */
+  discard(): void
+  /** Persist the draft. */
+  save(): Promise<SaveResult>
+  /** Full reload (used on initial load and load-error retry). */
   reload(): Promise<void>
+  /**
+   * Smart refresh: reloads everything when clean, or only updates credential
+   * definitions and `selectedSearchProvider` when unsaved drafts exist.
+   */
+  refresh(): Promise<RefreshResult>
 }
 
 /** Whether one engine's slice differs from the saved one. */
@@ -86,62 +92,74 @@ function sliceDiffers(
   const right = b ?? {}
   const keys = new Set([...Object.keys(left), ...Object.keys(right)])
   for (const key of keys) {
-    if (left[key] !== right[key]) return true
+    const lv = left[key]
+    const rv = right[key]
+    if (Array.isArray(lv) || Array.isArray(rv)) {
+      const la = Array.isArray(lv) ? lv : []
+      const ra = Array.isArray(rv) ? rv : []
+      if (la.length !== ra.length) return true
+      for (let i = 0; i < la.length; i++) {
+        if (la[i] !== ra[i]) return true
+      }
+      continue
+    }
+    if (lv !== rv) return true
   }
   return false
 }
 
-/**
- * Own the settings page's editable state.
- *
- * @param t - the page's translator, used for error text.
- * @returns the draft and its commands.
- */
 export function useConfigDraft(
   t: (key: string, params?: Record<string, unknown>) => string,
 ): ConfigDraft {
   const [draft, setDraft] = React.useState<CustSearchStorage | null>(null)
   const [saved, setSaved] = React.useState<CustSearchStorage | null>(null)
   const [definitions, setDefinitions] = React.useState<EngineDefinition[]>([])
+  const [selectedSearchProvider, setSelectedSearchProvider] = React.useState<
+    string | undefined
+  >(undefined)
   const [keyInputs, setKeyInputs] = React.useState<Record<string, string>>({})
   const [keyUpdates, setKeyUpdates] = React.useState<Record<string, KeyUpdate>>(
     {},
   )
   const [loading, setLoading] = React.useState<boolean>(true)
+  const [refreshing, setRefreshing] = React.useState<boolean>(false)
   const [saving, setSaving] = React.useState<boolean>(false)
-  const [error, setError] = React.useState<string | null>(null)
-  const [justSaved, setJustSaved] = React.useState<boolean>(false)
+  const [loadError, setLoadError] = React.useState<string | null>(null)
+  const [saveError, setSaveError] = React.useState<string | null>(null)
+
+  const tRef = React.useRef(t)
+  tRef.current = t
 
   const reset = React.useCallback((config: CustSearchStorage) => {
     setDraft(config)
     setSaved(config)
     setKeyInputs({})
     setKeyUpdates({})
-    setError(null)
-    setJustSaved(false)
+    setLoadError(null)
+    setSaveError(null)
   }, [])
 
   const reload = React.useCallback(async () => {
     try {
       setLoading(true)
+      setLoadError(null)
       const data = await fetchConfig()
       setDefinitions(data.definitions)
+      setSelectedSearchProvider(data.selectedSearchProvider)
       reset(data.config)
     } catch (caught) {
-      setError(`${t('header.loadFailed')} ${describeApiError(caught, t)}`)
+      setLoadError(describeApiError(caught, tRef.current))
     } finally {
       setLoading(false)
     }
-  }, [reset, t])
+  }, [reset])
 
   React.useEffect(() => {
     void reload()
   }, [reload])
 
-  /** Every edit clears the surface messages and the saved flag. */
   const beginEdit = React.useCallback(() => {
-    setJustSaved(false)
-    setError(null)
+    setSaveError(null)
   }, [])
 
   const reorder = React.useCallback(
@@ -200,20 +218,55 @@ export function useConfigDraft(
     [beginEdit],
   )
 
+  const setKeyRef = React.useCallback(
+    (engineId: string, keyRef: string, defaultKeyRef?: string) => {
+      setDraft((current) => {
+        if (current === null) return current
+        return {
+          ...current,
+          engineConfigs: {
+            ...current.engineConfigs,
+            [engineId]: {
+              ...(current.engineConfigs[engineId] ?? {}),
+              keyRef,
+            },
+          },
+        }
+      })
+      const target = keyRef.trim() || defaultKeyRef
+      setKeyUpdates((previous) => {
+        const existing = previous[engineId]
+        if (!existing || !target) return previous
+        return {
+          ...previous,
+          [engineId]: { ...existing, keyRef: target },
+        }
+      })
+      beginEdit()
+    },
+    [beginEdit],
+  )
+
   const setKeyInput = React.useCallback(
     (engineId: string, value: string, defaultKeyRef?: string) => {
       setKeyInputs((previous) => ({ ...previous, [engineId]: value }))
-      // Read the current draft from the closure, not from inside a state
-      // updater: an updater may run twice, which would record the pending edit
-      // twice as well.
       const target =
         (draft?.engineConfigs[engineId]?.keyRef as string | undefined) ||
         defaultKeyRef
       if (target) {
-        setKeyUpdates((previous) => ({
-          ...previous,
-          [engineId]: { keyRef: target, value },
-        }))
+        if (value === '') {
+          setKeyUpdates((previous) => {
+            if (!(engineId in previous)) return previous
+            const next = { ...previous }
+            delete next[engineId]
+            return next
+          })
+        } else {
+          setKeyUpdates((previous) => ({
+            ...previous,
+            [engineId]: { keyRef: target, value },
+          }))
+        }
       }
       beginEdit()
     },
@@ -226,7 +279,7 @@ export function useConfigDraft(
         string | undefined
       const currentKeyRef = draft?.engineConfigs[engineId]?.keyRef as
         string | undefined
-      const target = savedKeyRef || currentKeyRef || defaultKeyRef || ''
+      const target = savedKeyRef || currentKeyRef || defaultKeyRef
 
       setDraft((current) => {
         if (current === null) return current
@@ -276,8 +329,7 @@ export function useConfigDraft(
   const dirty = React.useMemo(() => {
     if (draft === null || saved === null) return false
     if (draft.defaultTimeout !== saved.defaultTimeout) return true
-    if (draft.enginesOrder.join('\u0000') !== saved.enginesOrder.join('\u0000'))
-      return true
+    if (draft.enginesOrder.join(' ') !== saved.enginesOrder.join(' ')) return true
     const ids = new Set([
       ...Object.keys(draft.engineConfigs),
       ...Object.keys(saved.engineConfigs),
@@ -292,11 +344,26 @@ export function useConfigDraft(
     return false
   }, [draft, keyUpdates, saved])
 
-  const save = React.useCallback(async (): Promise<boolean> => {
-    if (draft === null) return false
+  const hasPendingChanges = dirty || clearedEngineIds.length > 0
+
+  const discard = React.useCallback(() => {
+    if (saved === null) return
+    setDraft(saved)
+    setKeyInputs({})
+    setKeyUpdates({})
+    setSaveError(null)
+  }, [saved])
+
+  const clearSaveError = React.useCallback(() => {
+    setSaveError(null)
+  }, [])
+
+  const save = React.useCallback(async (): Promise<SaveResult> => {
+    if (draft === null) return { ok: false, clearedCount: 0 }
+    const clearedCount = clearedEngineIds.length
     try {
       setSaving(true)
-      setError(null)
+      setSaveError(null)
       await saveConfig({
         defaultTimeout: draft.defaultTimeout,
         enginesOrder: draft.enginesOrder,
@@ -306,57 +373,69 @@ export function useConfigDraft(
       setSaved(draft)
       setKeyUpdates({})
       setKeyInputs({})
-      setJustSaved(true)
       const refreshed = await fetchConfig()
       setDefinitions(refreshed.definitions)
-      return true
+      setSelectedSearchProvider(refreshed.selectedSearchProvider)
+      return { ok: true, clearedCount }
     } catch (caught) {
-      setError(`${t('header.saveFailed')} ${describeApiError(caught, t)}`)
-      return false
+      setSaveError(describeApiError(caught, tRef.current))
+      return { ok: false, clearedCount: 0 }
     } finally {
       setSaving(false)
     }
-  }, [draft, keyUpdates, t])
+  }, [clearedEngineIds.length, draft, keyUpdates])
 
-  const notice = React.useMemo<ConfigNotice | null>(() => {
-    if (error) return { text: error, kind: 'error' }
-    if (clearedEngineIds.length > 0) {
-      const names = clearedEngineIds
-        .map((id) => t(`engines.${id}.name`) || id)
-        .join('\u3001')
-      return {
-        text: dirty
-          ? t('header.unsavedWithClearedAndOther', { names })
-          : t('header.unsavedWithClearedOnly', { names }),
-        kind: 'warning',
+  const refresh = React.useCallback(async (): Promise<RefreshResult> => {
+    const mode: 'full' | 'statusOnly' = hasPendingChanges
+      ? 'statusOnly'
+      : 'full'
+    try {
+      setRefreshing(true)
+      const data = await fetchConfig()
+      setDefinitions(data.definitions)
+      setSelectedSearchProvider(data.selectedSearchProvider)
+      if (mode === 'full') {
+        reset(data.config)
       }
+      return { ok: true, mode }
+    } catch (caught) {
+      return {
+        ok: false,
+        mode,
+        error: describeApiError(caught, tRef.current),
+      }
+    } finally {
+      setRefreshing(false)
     }
-    if (dirty) return { text: t('header.unsavedChanges'), kind: 'warning' }
-    if (justSaved) return { text: t('header.saveSuccess'), kind: 'success' }
-    return null
-  }, [clearedEngineIds, dirty, error, justSaved, t])
+  }, [hasPendingChanges, reset])
 
   return {
     draft,
     saved,
     definitions,
+    selectedSearchProvider,
     loading,
+    refreshing,
     saving,
-    error,
-    justSaved,
-    notice,
+    loadError,
+    saveError,
     keyUpdates,
     keyInputs,
     clearedEngineIds,
     dirty,
+    hasPendingChanges,
     reorder,
     setEnabled,
     setEngineConfig,
     setKeyInput,
+    setKeyRef,
     clearKey,
     undoClearKey,
     setDefaultTimeout,
+    clearSaveError,
+    discard,
     save,
     reload,
+    refresh,
   }
 }

@@ -1,66 +1,80 @@
-import * as React from 'react'
+import { createElement } from 'react'
 import type { Context } from '@deepseek-ai/cordis'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
-// Side-effect type imports: they bring in the cordis Context augmentation for
-// the typed `slots` registry, the `locale` service, and the
-// `plugins.bundle.config` SlotMap entry.
+// Side-effect type imports: bring in Cordis context augmentation for slots,
+// locale, contextMenus, Plugin Manager config slot, and global slot hooks
+// (including useDocumentPortal). None emit runtime imports.
 import type {} from '@deepseek-ai/dsh-client-modules/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import type {} from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
-import { SettingsView } from './components/SettingsView.ts'
+import { SettingsPage } from './components/SettingsPage.tsx'
 import { I18nProvider, type Translator } from './i18n.ts'
 import { en, zh } from './locales/index.ts'
-import { CSS } from './styles.ts'
+import type { DocumentPortalFactory } from './ui/PortalContext.tsx'
+import { CSS } from './ui/styles.ts'
 
-const e = React.createElement
-
-/** Locale namespace owned by this plugin; merged into LocaleNamespaceMap in locales/index.ts. */
 export const NS = 'cust-search'
-
-/**
- * Package name this plugin is installed under. The Plugins page keys a bundle's
- * own configuration by that name, so this is where our page registers.
- */
 export const BUNDLE_NAME = '@local/dsh-cust-search'
-
+export const ROW_CONFIG_KEY = '@local/dsh-cust-search#web-search-custom'
 export const name = 'cust-search-client'
-export const inject = ['slots', 'locale']
+export const inject = ['slots', 'locale'] as const
 
-/** The page body; `t` is the framework-injected locale seat for {@link NS}. */
-function CustSearchConfig({ t }: { t: TranslateNS<typeof NS> }) {
-  // Engine copy is looked up with computed keys (`engines.<id>.name`), which the
-  // seat's closed key union cannot express; widen to the page's loose shape once.
-  //
-  // The `view` prop is deliberately ignored: a bundle's configuration entry is
-  // only ever rendered with `view: 'page'` (the Plugins page shows the bundle's
-  // manifest description for the one-liner), so there is no summary to draw.
-  return e(I18nProvider, { translator: t as Translator }, e(SettingsView))
+interface CustSearchConfigProps {
+  t: TranslateNS<typeof NS>
+  view?: 'summary' | 'page'
+  useDocumentPortal?: DocumentPortalFactory
+  notify: (text: string, success?: boolean) => void
+}
+
+function CustSearchConfig({
+  t,
+  view,
+  useDocumentPortal,
+  notify,
+}: CustSearchConfigProps) {
+  if (view === 'summary') {
+    return createElement('span', null, t('page.summary'))
+  }
+  return createElement(
+    I18nProvider,
+    { translator: t as Translator },
+    createElement(SettingsPage, { useDocumentPortal, notify }),
+  )
 }
 
 export function apply(ctx: Context): void {
-  // 1. Dictionaries
   ctx.effect(
     () => ctx.locale.register(NS, { zh, en }),
     'cust-search: dictionaries',
   )
 
-  // 2. Stylesheet
   ctx.effect(() => {
     const style = document.createElement('style')
     style.dataset.plugin = BUNDLE_NAME
     style.textContent = CSS
     document.head.appendChild(style)
-    return () => style.remove()
+    return () => {
+      style.remove()
+    }
   }, 'cust-search: styles')
 
-  // 3. The page, on this bundle's own card in the Plugins page
-  // (Plugins → Installed → this package). Registration waits for the page's
-  // `plugins.bundle.config` declaration; a deployment without the Plugins page
-  // simply never contributes one.
-  ctx.slots.inject('plugins.bundle.config', () =>
+  const notify = (text: string, success?: boolean): void => {
+    const contextMenus = ctx.get('contextMenus')
+    if (contextMenus) {
+      contextMenus.notify(text, success)
+    }
+  }
+
+  ctx.slots.inject('plugins.row.config', () =>
     ctx.slots.register(
-      { name: 'plugins.bundle.config', key: BUNDLE_NAME, locale: NS },
+      {
+        name: 'plugins.row.config',
+        key: ROW_CONFIG_KEY,
+        locale: NS,
+        inject: () => ({ notify }),
+      },
       CustSearchConfig,
     ),
   )

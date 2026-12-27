@@ -1,15 +1,9 @@
 import * as React from 'react'
-import type { EngineSpecificConfig, WebSearchResult } from '../../../types.ts'
-import { testEngine } from '../../api.ts'
-import type { EngineTestFailure } from '../../api.ts'
-import { useI18n } from '../../i18n.ts'
+import type { EngineSpecificConfig, WebSearchResult } from '../../types.ts'
+import { testEngine } from '../api.ts'
+import type { EngineTestFailure } from '../api.ts'
+import { useI18n } from '../i18n.ts'
 
-/**
- * Render one failure.
- *
- * The transport decides what kind of failure it is; the page only supplies the
- * words.
- */
 function describeFailure(
   failure: EngineTestFailure,
   t: (key: string) => string,
@@ -27,7 +21,7 @@ function describeFailure(
 }
 
 export interface EngineTestStatus {
-  state: 'idle' | 'loading' | 'success' | 'error'
+  state: 'idle' | 'loading' | 'success' | 'empty' | 'error'
   durationMs?: number
   result?: WebSearchResult
   error?: string
@@ -37,34 +31,33 @@ export interface UseEngineTestingOptions {
   enabledEngineIds: string[]
   engineConfigs: Record<string, EngineSpecificConfig>
   keyInputs: Record<string, string>
-  open: boolean
+}
+
+export interface EngineTestSummary {
+  total: number
+  success: number
+  empty: number
+  failed: number
+  running: number
 }
 
 export interface UseEngineTestingReturn {
   query: string
   setQuery: React.Dispatch<React.SetStateAction<string>>
   isSearching: boolean
+  isAnyRunning: boolean
   hasSearched: boolean
   engineStates: Record<string, EngineTestStatus>
-  summary: {
-    total: number
-    success: number
-    failed: number
-  }
-  runTestForEngine: (
-    engineId: string,
-    searchQuery: string,
-    signal?: AbortSignal,
-  ) => Promise<void>
-  handleSearchAll: (onSuccessStart?: () => void) => Promise<void>
+  summary: EngineTestSummary
+  handleSearchAll: (onStart?: () => void) => Promise<void>
   handleRetrySingle: (engineId: string, onBeforeRetry?: () => void) => void
+  cancelAll: () => void
 }
 
 export function useEngineTesting({
   enabledEngineIds,
   engineConfigs,
   keyInputs,
-  open,
 }: UseEngineTestingOptions): UseEngineTestingReturn {
   const { t } = useI18n()
   const [query, setQuery] = React.useState<string>('')
@@ -74,47 +67,66 @@ export function useEngineTesting({
   >({})
   const [hasSearched, setHasSearched] = React.useState<boolean>(false)
 
-  const abortControllerRef = React.useRef<AbortController | null>(null)
+  const batchControllerRef = React.useRef<AbortController | null>(null)
+  const singleControllersRef = React.useRef<Map<string, AbortController>>(
+    new Map(),
+  )
 
-  // Abort any in-flight test requests when modal closes
-  React.useEffect(() => {
-    if (!open && abortControllerRef.current) {
-      abortControllerRef.current.abort()
-      abortControllerRef.current = null
+  const abortAll = React.useCallback(() => {
+    if (batchControllerRef.current) {
+      batchControllerRef.current.abort()
+      batchControllerRef.current = null
     }
-  }, [open])
+    for (const ctrl of singleControllersRef.current.values()) {
+      ctrl.abort()
+    }
+    singleControllersRef.current.clear()
+  }, [])
 
-  // Single engine test runner
+  React.useEffect(() => {
+    return () => {
+      abortAll()
+    }
+  }, [abortAll])
+
   const runTestForEngine = React.useCallback(
     async (
       engineId: string,
       searchQuery: string,
-      signal?: AbortSignal,
+      signal: AbortSignal,
     ): Promise<void> => {
       setEngineStates((prev) => ({
         ...prev,
         [engineId]: { state: 'loading' },
       }))
 
-      const engineConf = engineConfigs[engineId]
-      const tempKey = keyInputs[engineId]
-
       const outcome = await testEngine(
         {
           engineId,
           query: searchQuery,
           maxResults: 5,
-          engineConfig: engineConf,
-          tempApiKey: tempKey !== undefined ? tempKey : undefined,
+          engineConfig: engineConfigs[engineId],
+          tempApiKey:
+            keyInputs[engineId] !== undefined ? keyInputs[engineId] : undefined,
         },
         signal,
       )
 
+      if (outcome.failure?.kind === 'cancelled' || signal.aborted) {
+        setEngineStates((prev) => {
+          const cur = prev[engineId]
+          if (cur?.state !== 'loading') return prev
+          return { ...prev, [engineId]: { state: 'idle' } }
+        })
+        return
+      }
+
       if (outcome.ok && outcome.result) {
+        const count = outcome.result.sources?.length ?? 0
         setEngineStates((prev) => ({
           ...prev,
           [engineId]: {
-            state: 'success',
+            state: count > 0 ? 'success' : 'empty',
             durationMs: outcome.durationMs,
             result: outcome.result,
           },
@@ -122,38 +134,33 @@ export function useEngineTesting({
         return
       }
 
-      // A cancelled call leaves the card alone: the modal is closing.
-      if (outcome.failure?.kind === 'cancelled') return
-
       setEngineStates((prev) => ({
         ...prev,
         [engineId]: {
           state: 'error',
           durationMs: outcome.durationMs,
-          error: outcome.failure ? describeFailure(outcome.failure, t) : '',
+          error: outcome.failure
+            ? describeFailure(outcome.failure, t)
+            : t('test.unknownError'),
         },
       }))
     },
     [engineConfigs, keyInputs, t],
   )
 
-  // Run test across all enabled engines
   const handleSearchAll = React.useCallback(
-    async (onSuccessStart?: () => void) => {
+    async (onStart?: () => void) => {
       const trimmed = query.trim()
       if (!trimmed || enabledEngineIds.length === 0 || isSearching) return
 
-      if (abortControllerRef.current) {
-        abortControllerRef.current.abort()
-      }
+      abortAll()
       const ctrl = new AbortController()
-      abortControllerRef.current = ctrl
+      batchControllerRef.current = ctrl
 
       setIsSearching(true)
       setHasSearched(true)
-      if (onSuccessStart) onSuccessStart()
+      onStart?.()
 
-      // Set initial loading state for all enabled engines
       const initialStatus: Record<string, EngineTestStatus> = {}
       for (const id of enabledEngineIds) {
         initialStatus[id] = { state: 'loading' }
@@ -167,45 +174,78 @@ export function useEngineTesting({
           ),
         )
       } finally {
+        if (batchControllerRef.current === ctrl) {
+          batchControllerRef.current = null
+        }
         setIsSearching(false)
       }
     },
-    [query, enabledEngineIds, isSearching, runTestForEngine],
+    [abortAll, enabledEngineIds, isSearching, query, runTestForEngine],
   )
 
-  // Single engine retry
   const handleRetrySingle = React.useCallback(
     (engineId: string, onBeforeRetry?: () => void) => {
       const trimmed = query.trim()
       if (!trimmed) return
-      if (onBeforeRetry) onBeforeRetry()
-      runTestForEngine(engineId, trimmed)
+      const existing = singleControllersRef.current.get(engineId)
+      if (existing) existing.abort()
+
+      const ctrl = new AbortController()
+      singleControllersRef.current.set(engineId, ctrl)
+      onBeforeRetry?.()
+      setHasSearched(true)
+
+      void runTestForEngine(engineId, trimmed, ctrl.signal).finally(() => {
+        if (singleControllersRef.current.get(engineId) === ctrl) {
+          singleControllersRef.current.delete(engineId)
+        }
+      })
     },
     [query, runTestForEngine],
   )
 
-  // Calculate summary counts
-  const summary = React.useMemo(() => {
+  const cancelAll = React.useCallback(() => {
+    abortAll()
+    setIsSearching(false)
+    setEngineStates((prev) => {
+      const next: Record<string, EngineTestStatus> = { ...prev }
+      let changed = false
+      for (const [id, st] of Object.entries(prev)) {
+        if (st.state === 'loading') {
+          next[id] = { state: 'idle' }
+          changed = true
+        }
+      }
+      return changed ? next : prev
+    })
+  }, [abortAll])
+
+  const summary = React.useMemo<EngineTestSummary>(() => {
     const total = enabledEngineIds.length
     let success = 0
+    let empty = 0
     let failed = 0
+    let running = 0
     for (const id of enabledEngineIds) {
       const st = engineStates[id]
       if (st?.state === 'success') success++
-      if (st?.state === 'error') failed++
+      else if (st?.state === 'empty') empty++
+      else if (st?.state === 'error') failed++
+      else if (st?.state === 'loading') running++
     }
-    return { total, success, failed }
+    return { total, success, empty, failed, running }
   }, [enabledEngineIds, engineStates])
 
   return {
     query,
     setQuery,
     isSearching,
+    isAnyRunning: isSearching || summary.running > 0,
     hasSearched,
     engineStates,
     summary,
-    runTestForEngine,
     handleSearchAll,
     handleRetrySingle,
+    cancelAll,
   }
 }

@@ -9,7 +9,7 @@ export default defineConfig(
     ignores: ['lib/**', 'node_modules/**', '*.d.ts', '.dist/**'],
   },
   {
-    files: ['src/**/*.{ts,tsx}', 'test/**/*.ts'],
+    files: ['src/**/*.{ts,tsx}', 'test/**/*.{ts,tsx}'],
     rules: {
       '@typescript-eslint/no-unused-vars': [
         'error',

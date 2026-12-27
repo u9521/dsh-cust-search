@@ -55,6 +55,6 @@ export default defineConfig({
     },
   },
   test: {
-    include: ['test/**/*.vitest.ts'],
+    include: ['test/**/*.vitest.{ts,tsx}'],
   },
 })

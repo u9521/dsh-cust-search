@@ -1,9 +1,15 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import type { WebRuntime } from '@deepseek-ai/dsh-web'
 import {
   buildEngineRegistry,
   selectedSearchProviderOf,
 } from '../src/server/engines/index.ts'
+
+/** A stand-in for WebRuntime's private shape; the bridge reads only these fields. */
+function runtimeOf(parts: unknown): WebRuntime {
+  return parts as unknown as WebRuntime
+}
 
 test('every configured default engine resolves', () => {
   const registry = buildEngineRegistry()
@@ -48,9 +54,11 @@ test('the DeepSeek bridge is ready once an official provider is registered', asy
     available: () => true,
     search: async () => ({ sources: [], truncated: false }),
   }
-  const registry = buildEngineRegistry({
-    searchProviders: new Map([['deepseek-search-api', official]]),
-  })
+  const registry = buildEngineRegistry(
+    runtimeOf({
+      searchProviders: new Map([['deepseek-search-api', official]]),
+    }),
+  )
   const ctx = { engineConfig: {}, resolveApiKey: async () => undefined }
   assert.equal(await registry.get('deepseek')?.ready?.(ctx, undefined), true)
 })
@@ -90,13 +98,21 @@ test('the bridge reports itself unavailable without the official provider', asyn
 
 /** A provider stub that records the requests it receives. */
 function providerStub(id: string, usable = true) {
-  const calls: Array<{ query: string; maxResults?: number }> = []
+  const calls: Array<{
+    query: string
+    maxResults?: number
+    llmProvider?: string
+  }> = []
   return {
     calls,
     provider: {
       id,
       available: () => usable,
-      search: async (request: { query: string; maxResults?: number }) => {
+      search: async (request: {
+        query: string
+        maxResults?: number
+        llmProvider?: string
+      }) => {
         calls.push(request)
         return { sources: [{ url: `https://${id}/result` }], truncated: false }
       },
@@ -114,7 +130,7 @@ test('the new official Search API provider is preferred over Messages search', a
     ]),
   }
 
-  const bridge = buildEngineRegistry(web).get('deepseek')
+  const bridge = buildEngineRegistry(runtimeOf(web)).get('deepseek')
   assert.ok(bridge)
   const result = await bridge.search(
     { query: 'q', maxResults: 5 },
@@ -127,6 +143,22 @@ test('the new official Search API provider is preferred over Messages search', a
   assert.equal(result.sources[0]?.url, 'https://deepseek-search-api/result')
 })
 
+test('the DeepSeek bridge forwards llmProvider to the official provider', async () => {
+  const api = providerStub('deepseek-search-api')
+  const web = { searchProviders: new Map([[api.provider.id, api.provider]]) }
+
+  const bridge = buildEngineRegistry(runtimeOf(web)).get('deepseek')
+  assert.ok(bridge)
+  await bridge.search(
+    { query: 'q', maxResults: 5, llmProvider: 'deepseek-official' },
+    { engineConfig: {}, resolveApiKey: async () => undefined },
+    new AbortController().signal,
+  )
+
+  assert.equal(api.calls.length, 1)
+  assert.equal(api.calls[0]?.llmProvider, 'deepseek-official')
+})
+
 test('an unusable official provider does not shadow a usable one', async () => {
   const api = providerStub('deepseek-search-api', false)
   const official = providerStub('deepseek-official')
@@ -137,7 +169,7 @@ test('an unusable official provider does not shadow a usable one', async () => {
     ]),
   }
 
-  const bridge = buildEngineRegistry(web).get('deepseek')
+  const bridge = buildEngineRegistry(runtimeOf(web)).get('deepseek')
   assert.ok(bridge)
   await bridge.search(
     { query: 'q', maxResults: 5 },
@@ -167,7 +199,7 @@ test('with nothing usable, a registered provider is still chosen so its own erro
     ]),
   }
 
-  const bridge = buildEngineRegistry(web).get('deepseek')
+  const bridge = buildEngineRegistry(runtimeOf(web)).get('deepseek')
   assert.ok(bridge)
   await assert.rejects(
     bridge.search(
@@ -206,7 +238,7 @@ test('a provider whose availability check throws is skipped, not fatal', async (
     ]),
   }
 
-  const bridge = buildEngineRegistry(web).get('deepseek')
+  const bridge = buildEngineRegistry(runtimeOf(web)).get('deepseek')
   assert.ok(bridge)
   const result = await bridge.search(
     { query: 'q', maxResults: 5 },
@@ -218,17 +250,21 @@ test('a provider whose availability check throws is skipped, not fatal', async (
 
 test('the configured search provider is reported when the runtime exposes it', () => {
   assert.equal(
-    selectedSearchProviderOf({
-      config: { searchProvider: { get: () => 'cust-search' } },
-    }),
+    selectedSearchProviderOf(
+      runtimeOf({
+        config: { searchProvider: { get: () => 'cust-search' } },
+      }),
+    ),
     'cust-search',
   )
   assert.equal(
-    selectedSearchProviderOf({
-      config: { searchProvider: { get: () => undefined } },
-    }),
+    selectedSearchProviderOf(
+      runtimeOf({
+        config: { searchProvider: { get: () => undefined } },
+      }),
+    ),
     undefined,
   )
   // A runtime that hides the field reads as "cannot tell", not as a mismatch.
-  assert.equal(selectedSearchProviderOf({}), undefined)
+  assert.equal(selectedSearchProviderOf(runtimeOf({})), undefined)
 })

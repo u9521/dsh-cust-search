@@ -21,6 +21,8 @@ export interface RouteOptions {
   engines: EngineRegistry
   /** Credential resolver, already bound to its owning context. */
   resolveApiKey: (keyRef?: string) => Promise<string | undefined>
+  /** Live read of the provider id `web.searchProvider` selects, when set. */
+  getSelectedSearchProvider?: () => string | undefined
   logger?: {
     info(message: string, ...args: unknown[]): void
     warn(message: string, ...args: unknown[]): void
@@ -138,34 +140,18 @@ async function describeKey(
   keyRef: string,
 ): Promise<{ hasKey: boolean; keySource: 'credentials' | 'env' | 'none' }> {
   // Outside the grammar there is no reference to look up, and the seam throws
-  // rather than answering. process.env is not a substitute: a name a shell can
-  // export always matches the grammar, so nothing readable is being hidden.
+  // rather than answering.
   if (!isCredentialRefName(keyRef)) {
     return { hasKey: false, keySource: 'none' }
   }
 
-  const credentials = ctx.get('credentials')
-  if (credentials) {
-    try {
-      const info = await credentials.describe(keyRef as CredentialRef)
-      if (info.configured) {
-        const layer = info.source ?? 'file'
-        return {
-          hasKey: true,
-          keySource: layer === 'file' ? 'credentials' : 'env',
-        }
-      }
-      return { hasKey: false, keySource: 'none' }
-    } catch {}
+  const info = await ctx.credentials.describe(keyRef as CredentialRef)
+  if (!info.configured) return { hasKey: false, keySource: 'none' }
+  const layer = info.source ?? 'file'
+  return {
+    hasKey: true,
+    keySource: layer === 'file' ? 'credentials' : 'env',
   }
-
-  // No credentials service in this deployment: the process environment is the
-  // only layer left, and reporting none would claim a key is missing while the
-  // engine happily uses it.
-  const ambient = process.env[keyRef]
-  return ambient && ambient.length > 0
-    ? { hasKey: true, keySource: 'env' }
-    : { hasKey: false, keySource: 'none' }
 }
 
 /**
@@ -183,17 +169,7 @@ async function describeKey(
  * @param options - credential resolver, live web runtime, and logger.
  */
 export function registerRoutes(ctx: Context, options: RouteOptions): void {
-  const connection = ctx.get('connection')
-
-  // Fail closed. Falling back to a raw webServer route would expose an
-  // unauthenticated config writer, which is strictly worse than an
-  // unavailable settings page.
-  if (!connection) {
-    options.logger?.warn(
-      'cust-search: the connection service is absent, so the /api/cust-search routes are not registered',
-    )
-    return
-  }
+  const connection = ctx.connection
 
   connection.fetch.register({
     path: '/api/cust-search/get-config',
@@ -219,9 +195,13 @@ export function registerRoutes(ctx: Context, options: RouteOptions): void {
         })
       }
 
+      const selectedSearchProvider = options.getSelectedSearchProvider?.()
       const body: GetConfigResponse = {
         config,
         definitions,
+        ...(selectedSearchProvider === undefined
+          ? {}
+          : { selectedSearchProvider }),
       }
       return json({ ok: true, data: body })
     }),
@@ -237,43 +217,104 @@ export function registerRoutes(ctx: Context, options: RouteOptions): void {
       const payload = parsed.data
 
       const current = options.config.read()
-      const updated = {
-        defaultTimeout:
-          typeof payload.defaultTimeout === 'number' &&
-          payload.defaultTimeout > 0
-            ? payload.defaultTimeout
-            : current.defaultTimeout,
-        enginesOrder: Array.isArray(payload.enginesOrder)
-          ? payload.enginesOrder
-          : current.enginesOrder,
-        engineConfigs:
-          typeof payload.engineConfigs === 'object' &&
-          payload.engineConfigs !== null
-            ? payload.engineConfigs
-            : current.engineConfigs,
+
+      const defaultTimeout =
+        payload.defaultTimeout === undefined
+          ? current.defaultTimeout
+          : payload.defaultTimeout
+      if (
+        typeof defaultTimeout !== 'number' ||
+        !Number.isFinite(defaultTimeout) ||
+        defaultTimeout <= 0
+      ) {
+        return json(
+          { ok: false, error: 'defaultTimeout must be a positive number' },
+          400,
+        )
       }
 
-      // Handle credentials updates or removals
-      if (payload.keyUpdates && typeof payload.keyUpdates === 'object') {
-        const credentials = ctx.get('credentials')
+      const enginesOrder =
+        payload.enginesOrder === undefined
+          ? current.enginesOrder
+          : payload.enginesOrder
+      if (
+        !Array.isArray(enginesOrder) ||
+        enginesOrder.some((id) => typeof id !== 'string')
+      ) {
+        return json(
+          { ok: false, error: 'enginesOrder must be an array of engine ids' },
+          400,
+        )
+      }
 
-        for (const update of Object.values(payload.keyUpdates)) {
+      const engineConfigs =
+        payload.engineConfigs === undefined
+          ? current.engineConfigs
+          : payload.engineConfigs
+      if (
+        typeof engineConfigs !== 'object' ||
+        engineConfigs === null ||
+        Array.isArray(engineConfigs) ||
+        Object.values(engineConfigs).some(
+          (config) =>
+            typeof config !== 'object' ||
+            config === null ||
+            Array.isArray(config),
+        )
+      ) {
+        return json(
+          { ok: false, error: 'engineConfigs must be an object' },
+          400,
+        )
+      }
+
+      const keyUpdates = payload.keyUpdates
+      if (keyUpdates !== undefined) {
+        if (
+          typeof keyUpdates !== 'object' ||
+          keyUpdates === null ||
+          Array.isArray(keyUpdates)
+        ) {
+          return json({ ok: false, error: 'keyUpdates must be an object' }, 400)
+        }
+        const updates = Object.values(keyUpdates)
+        // Validate every reference before writing anything, so an invalid entry
+        // cannot leave a half-applied credential change behind.
+        for (const update of updates) {
           if (
-            update &&
-            typeof update.keyRef === 'string' &&
-            update.keyRef.trim().length > 0
+            !update ||
+            typeof update.keyRef !== 'string' ||
+            typeof update.value !== 'string' ||
+            !isCredentialRefName(update.keyRef.trim())
           ) {
-            const ref = update.keyRef.trim() as CredentialRef
-            if (update.value && update.value.trim().length > 0) {
-              await credentials?.set(ref, update.value.trim())
-            } else if (update.value === '') {
-              await credentials?.unset(ref)
-            }
+            return json(
+              {
+                ok: false,
+                error:
+                  'keyUpdates keyRef must be a valid credential reference name',
+              },
+              400,
+            )
+          }
+        }
+        for (const update of updates) {
+          const ref = update.keyRef.trim() as CredentialRef
+          if (
+            typeof update.value === 'string' &&
+            update.value.trim().length > 0
+          ) {
+            await ctx.credentials.set(ref, update.value.trim())
+          } else if (update.value === '') {
+            await ctx.credentials.unset(ref)
           }
         }
       }
 
-      await options.config.write(updated)
+      await options.config.write({
+        defaultTimeout,
+        enginesOrder,
+        engineConfigs,
+      })
       return json({ ok: true })
     }),
   })

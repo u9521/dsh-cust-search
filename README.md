@@ -1,7 +1,7 @@
 # dsh-cust-search
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![DSH Compatibility](https://img.shields.io/badge/DSH-%3E%3D0.3.0--rc.1-brightgreen.svg)](https://github.com/deepseek-ai/deepseek-harness)
+[![DSH Compatibility](https://img.shields.io/badge/DSH-%5E0.4.0--rc.1-brightgreen.svg)](https://github.com/deepseek-ai/deepseek-harness)
 [![Node Version](https://img.shields.io/badge/Node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-blue.svg)](https://nodejs.org/)
 
 English | [中文](README.zh.md)
@@ -43,7 +43,7 @@ Custom Web Search plugin for DeepSeek Harness (DSH) WebUI. Searches through conf
 
 | Plugin Version | Compatible DSH Version | Notes |
 | :--- | :--- | :--- |
-| **0.3.0 (Current)** | **`>= 0.3.0-rc.1`** | Bridges both official DeepSeek providers (`deepseek-search-api` preferred); forwards the model-facing `WebSearchSource.summary` and implements the optional `WebSearchProvider.ready()` hook so an all-keyless chain hides `web_search` instead of failing after the model picks it; declares `title`/`description` picker metadata so it lists by name in the official provider menu instead of by raw id; typed `ctx.slots`, `credentials.describe()` for key status, `dsh-error` `errorMessage()` formatting, and `ctx.storage.domain` for configuration; `cordis.patch.yml` pins `web.searchProvider` declaratively |
+| **0.4.0 (Current)** | **`^0.4.0-rc.1`** | Bridges both official DeepSeek providers (`deepseek-search-api` preferred); forwards the model-facing `WebSearchSource.summary` and implements the optional `WebSearchProvider.ready()` hook so an all-keyless chain hides `web_search` instead of failing after the model picks it; declares `title`/`description` picker metadata so it lists by name in the official provider menu instead of by raw id; typed `ctx.slots`, `credentials.describe()` for key status, `dsh-error` `errorMessage()` formatting, and `ctx.storageDomain` for configuration; `cordis.patch.yml` pins `web.searchProvider` declaratively |
 
 ---
 
@@ -73,7 +73,7 @@ Then **restart web** and **hard-refresh** the browser.
 
 Configuration is stored in an isolated user directory without modifying system settings:
 
-- **Storage Path**: `~/.dsh/storages/cust_search.json` (a `ctx.storage.domain` unit: `{ "unit": {...}, "global": {...}, "tables": {} }`)
+- **Storage Path**: `~/.dsh/storages/cust_search.json` (a `ctx.storageDomain` unit: `{ "unit": {...}, "global": {...}, "tables": {} }`)
 - **Schema Details**: For complete schema specifications and field definitions, see [Storage Schema Specification](docs/schema.md).
 
 ---

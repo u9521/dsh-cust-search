@@ -48,8 +48,6 @@ jobs:
         run: pnpm run build
 
       - name: Prepare minimal dist package
-        env:
-          GITHUB_REPO: ${{ github.repository }}
         run: |
           rm -rf .dist
           mkdir -p .dist/lib
@@ -57,38 +55,13 @@ jobs:
           # Copy the runtime artifacts only (no lib/types): the host half, the
           # browser bundle, and the map its sourceMappingURL points at.
           cp lib/index.js lib/client.js lib/client.js.map .dist/lib/
-          cp cordis.patch.yml LICENSE icon.svg .dist/
+          cp cordis.patch.yml LICENSE icon.svg README.md README.zh.md .dist/
           cp -r locale .dist/locale
 
-          # Generate minimal dist README and sanitized production package.json
+          # Generate sanitized production package.json
           node -e '
             const fs = require("node:fs");
             const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
-            const repo = process.env.GITHUB_REPO || "u9521/dsh-cust-search";
-
-            const readme = [
-              "# dsh-cust-search",
-              "",
-              "Pre-built distribution package for **dsh-cust-search** (Multi-Engine Sequential Fallback Custom Web Search plugin for DeepSeek Harness WebUI).",
-              "",
-              "For full documentation and source code, visit the GitHub repository:",
-              "",
-              `👉 **https://github.com/${repo}**`,
-              "",
-              "## Quick Install",
-              "",
-              "```sh",
-              `dsh plugin --profile web add github:${repo}#dist`,
-              "```",
-              "",
-              "Then restart web (`dsh web`) and hard-refresh your browser (Cmd+Shift+R).",
-              "",
-              "## License",
-              "",
-              "[MIT](LICENSE)",
-              "",
-            ].join("\n");
-            fs.writeFileSync(".dist/README.md", readme);
 
             const distPkg = {
               name: pkg.name,
@@ -104,6 +77,7 @@ jobs:
                 "icon.svg",
                 "cordis.patch.yml",
                 "README.md",
+                "README.zh.md",
                 "LICENSE",
               ],
               engines: pkg.engines,
@@ -113,6 +87,7 @@ jobs:
                 ".": "./lib/index.js",
                 "./client": "./lib/client.js",
                 "./locale/*.json": "./locale/*.json",
+                "./icon": "./icon.svg",
                 "./cordis.patch.yml": "./cordis.patch.yml",
                 "./package.json": "./package.json",
               },

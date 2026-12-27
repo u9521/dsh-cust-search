@@ -1,3 +1,4 @@
+import type { WebRuntime } from '@deepseek-ai/dsh-web'
 import type {
   EngineContext,
   SearchEngine,
@@ -28,15 +29,26 @@ const OFFICIAL_PROVIDER_IDS = [
 ] as const
 
 /** The slice of the web runtime this bridge reads. */
-interface WebProviderRegistry {
+interface WebRuntimeInternals {
   /**
-   * The private registry map. DSH 0.2.2 added a public `listProviders()`,
-   * but it returns only `{ id, title?, description? }` — enough to answer "is a
-   * provider registered", never enough to *call* one, which is what this bridge
-   * needs. So the map stays the primary read.
+   * The private registry map. `listProviders()` returns only
+   * `{ id, title?, description? }` — enough to answer "is a provider
+   * registered", never enough to *call* one, which is what this bridge needs.
+   * So the map stays the primary read.
    */
-  searchProviders?: Map<string, WebSearchProvider>
-  config?: { searchProvider?: { get?: () => unknown } }
+  searchProviders: Map<string, WebSearchProvider>
+  config: { searchProvider: { get(): string | undefined } }
+}
+
+/**
+ * The single local type assertion for WebRuntime's private shape. dsh-web
+ * exposes no public accessor that returns a provider object, so this bridge
+ * reads the runtime's private registry through this one narrowed view.
+ */
+function internalsOf(
+  web: WebRuntime | undefined,
+): WebRuntimeInternals | undefined {
+  return web as WebRuntimeInternals | undefined
 }
 
 /** A resolver for the official provider, supplied by the plugin entry. */
@@ -96,7 +108,11 @@ export class DeepSeekBridgeEngine implements SearchEngine {
       )
     }
     const result = await official.search(
-      { query: request.query, maxResults: request.maxResults },
+      {
+        query: request.query,
+        maxResults: request.maxResults,
+        llmProvider: request.llmProvider,
+      },
       signal,
     )
     return toResult(this.id, result.sources, result.content)
@@ -125,11 +141,11 @@ export class DeepSeekBridgeEngine implements SearchEngine {
  * @returns the preferred official provider, or undefined when none is registered.
  */
 export function officialProviderOf(
-  web: unknown,
+  web: WebRuntime | undefined,
 ): WebSearchProvider | undefined {
-  const registry = web as WebProviderRegistry | null | undefined
+  const registry = internalsOf(web)
   const registered = OFFICIAL_PROVIDER_IDS.map((id) =>
-    registry?.searchProviders?.get(id),
+    registry?.searchProviders.get(id),
   ).filter((provider): provider is WebSearchProvider => provider !== undefined)
 
   return registered.find(isUsable) ?? registered[0]
@@ -160,10 +176,9 @@ function isUsable(provider: WebSearchProvider): boolean {
  * @param web - the `ctx.web` service.
  * @returns the configured provider id, or undefined when nothing pins one.
  */
-export function selectedSearchProviderOf(web: unknown): string | undefined {
-  const registry = web as WebProviderRegistry | null | undefined
-  const configured = registry?.config?.searchProvider?.get?.()
-  if (typeof configured === 'string') return configured
-  const ambient = process.env.DSH_WEB_SEARCH_PROVIDER
-  return ambient && ambient.length > 0 ? ambient : undefined
+export function selectedSearchProviderOf(
+  web: WebRuntime | undefined,
+): string | undefined {
+  const configured = internalsOf(web)?.config?.searchProvider?.get()
+  return typeof configured === 'string' ? configured : undefined
 }

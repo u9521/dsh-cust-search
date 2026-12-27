@@ -5,7 +5,7 @@ English | [中文](schema.zh.md)
 Persistent configuration for `dsh-cust-search` is stored in an isolated user directory without modifying system or host configuration files.
 
 - **File Path**: `~/.dsh/storages/cust_search.json`
-- **Storage engine**: the `cust_search` domain of `ctx.storage.domain` (JSON backend, `single` layout). The file is a domain unit document, not the bare configuration object:
+- **Storage engine**: the `cust_search` domain of `ctx.storageDomain` (JSON backend, `single` layout). The file is a domain unit document, not the bare configuration object:
   ```json
   {
     "unit": { "name": "cust_search", "version": 1 },
@@ -47,21 +47,21 @@ The object below is the value of `global`:
       "market": "zh-CN"
     },
     "ddg": {
-      "timeout": 8000
+      "timeout": 6000
     },
     "searxng": {
       "timeout": 6000,
       "instances": ["https://searx.be", "https://search.ononoki.org"]
     },
     "tavily": {
-      "timeout": 10000,
+      "timeout": 8000,
       "keyRef": "TAVILY_API_KEY"
     },
     "anysearch": {
       "timeout": 8000
     },
     "exa": {
-      "timeout": 10000,
+      "timeout": 8000,
       "keyRef": "EXA_API_KEY"
     },
     "keenable": {

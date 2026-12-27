@@ -94,6 +94,8 @@ export interface EngineContext {
 export interface SearchRequest {
   readonly query: string
   readonly maxResults: number
+  /** The chat route of the model request this search serves, when known. */
+  readonly llmProvider?: string
 }
 
 /** How one adapter reads the web: its identity, and one search entry point. */
@@ -138,6 +140,12 @@ export interface SearchEngine {
 export interface GetConfigResponse {
   config: CustSearchStorage
   definitions: EngineDefinition[]
+  /**
+   * The provider id the host's `web.searchProvider` setting explicitly
+   * selects, when one is set. The settings page compares it with `cust-search`
+   * to tell whether another provider overrides this plugin.
+   */
+  readonly selectedSearchProvider?: string
 }
 
 export interface SetConfigRequest {

@@ -32,8 +32,8 @@ const ID = '@local/dsh-cust-search'
  * the purity gate below refuses unknown `@deepseek-ai/*` imports instead of
  * duplicating a runtime identity.
  *
- * In DSH 0.3.0-rc.1:
- * - `@deepseek-ai/dsh-client-web` (`getStaticModules()`) seeds
+ * In DSH 0.4.0-rc.1:
+ * - `@deepseek-ai/dsh-web-frontend` (`getStaticModules()`) seeds
  *   `@deepseek-ai/cordis`, `zod`, and `@deepseek-ai/dsh-client-store`.
  * - `@deepseek-ai/dsh-client-ui-react` (an `immediately: true` composition row)
  *   provides `react`, `react/jsx-runtime`, `react-dom`, `react-dom/client`,
@@ -43,7 +43,7 @@ const ID = '@local/dsh-cust-search'
  *   to `immediately: true` dynamic plugin rows in 0.2.3-alpha.2 (declare any
  *   non-type value imports via `dsh.client.external` / `dsh.client.inject`).
  *
- * Verified against DSH 0.3.0-rc.1 (`@deepseek-ai/dsh-web-frontend` +
+ * Verified against DSH 0.4.0-rc.1 (`@deepseek-ai/dsh-web-frontend` +
  * `@deepseek-ai/dsh-client-ui-react` + `@deepseek-ai/dsh/docs/subsystems/client-modules.md`).
  */
 const PLATFORM_MODULES = [

@@ -5,7 +5,7 @@
 `dsh-cust-search` 插件的持久化配置保存在独立的用户存储目录中，不修改系统或宿主配置文件。
 
 - **存储文件路径**：`~/.dsh/storages/cust_search.json`
-- **存储引擎**：`ctx.storage.domain` 的 `cust_search` 域（JSON backend，`single` 布局）。该文件是域 unit 文档，而不是裸配置对象：
+- **存储引擎**：`ctx.storageDomain` 的 `cust_search` 域（JSON backend，`single` 布局）。该文件是域 unit 文档，而不是裸配置对象：
   ```json
   {
     "unit": { "name": "cust_search", "version": 1 },
@@ -47,21 +47,21 @@
       "market": "zh-CN"
     },
     "ddg": {
-      "timeout": 8000
+      "timeout": 6000
     },
     "searxng": {
       "timeout": 6000,
       "instances": ["https://searx.be", "https://search.ononoki.org"]
     },
     "tavily": {
-      "timeout": 10000,
+      "timeout": 8000,
       "keyRef": "TAVILY_API_KEY"
     },
     "anysearch": {
       "timeout": 8000
     },
     "exa": {
-      "timeout": 10000,
+      "timeout": 8000,
       "keyRef": "EXA_API_KEY"
     },
     "keenable": {

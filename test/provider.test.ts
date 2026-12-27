@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { WebError } from '@deepseek-ai/dsh-web'
 import { CustSearchProvider } from '../src/server/provider.ts'
 import { buildEngineRegistry } from '../src/server/engines/index.ts'
 import { DEFAULT_STORAGE } from '../src/server/domain.ts'
@@ -246,6 +247,60 @@ test('readiness never throws into the seam', async () => {
   assert.equal(await p.ready(undefined), false)
 })
 
+test('an empty enginesOrder is not replaced by defaults: not ready and no engine runs', async () => {
+  let called = false
+  const p = provider(
+    [
+      stub('a', async () => {
+        called = true
+        return { sources: [{ url: 'https://a' }], truncated: false }
+      }),
+    ],
+    { ...DEFAULT_STORAGE, enginesOrder: [] },
+  )
+  assert.equal(await p.ready(undefined), false)
+  await assert.rejects(
+    p.search({ query: 'q', maxResults: 5 }),
+    (error: unknown) =>
+      error instanceof WebError &&
+      /no search engines are enabled/i.test(error.message),
+  )
+  assert.equal(called, false)
+})
+
+test('the request llmProvider is forwarded to the engine runner', async () => {
+  const seen: Array<string | undefined> = []
+  const engines = [
+    stub('a', async () => ({
+      sources: [{ url: 'https://a' }],
+      truncated: false,
+    })),
+  ]
+  const byId = new Map(engines.map((engine) => [engine.id, engine]))
+  const p = new CustSearchProvider({
+    config: storeOf({ ...DEFAULT_STORAGE, enginesOrder: ['a'] }),
+    engines: {
+      get: (id) => byId.get(id),
+      all: () => engines,
+      definitions: () => [],
+    },
+    resolveApiKey: async () => undefined,
+    run: async (_engine, _storage, _query, _maxResults, llmProvider) => {
+      seen.push(llmProvider)
+      return {
+        ok: true,
+        result: { sources: [{ url: 'https://a' }], truncated: false },
+      }
+    },
+  })
+  await p.search({
+    query: 'q',
+    maxResults: 5,
+    llmProvider: 'deepseek-official',
+  })
+  assert.deepEqual(seen, ['deepseek-official'])
+})
+
 test('the registry is the one the host built', () => {
   const registry = buildEngineRegistry()
   assert.ok(registry.get('tavily'))
@@ -257,7 +312,7 @@ test('the registry is the one the host built', () => {
  * A plugin provider without them shows up there as its bare id, so these two
  * fields are user-visible behavior, not decoration.
  */
-test('the provider declares the picker metadata the 0.2.2 seam added', () => {
+test('the provider declares the picker metadata the seam exposes', () => {
   const p = provider([])
   assert.equal(p.title, 'Custom Web Search')
   assert.ok(

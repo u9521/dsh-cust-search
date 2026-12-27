@@ -32,8 +32,8 @@ function run(command, args) {
 
 if (!CHECK_ONLY) {
   rmSync(join(root, 'lib'), { recursive: true, force: true })
+  mkdirSync(join(root, 'lib'), { recursive: true })
 }
-mkdirSync(join(root, 'lib'), { recursive: true })
 const args = ['-p', 'tsconfig.json']
 if (CHECK_ONLY) args.push('--noEmit', '--pretty', 'false')
 run(process.execPath, [

@@ -4,6 +4,7 @@ import type {
   EngineRunOutcome,
   SearchEngine,
 } from '../../types.ts'
+import { DEFAULT_STORAGE } from '../domain.ts'
 import { createDeadline } from './deadline.ts'
 
 /**
@@ -17,9 +18,6 @@ import { createDeadline } from './deadline.ts'
  * @module @local/dsh-cust-search/server/engines/run
  */
 
-/** The fallback budget when nothing configured one. */
-export const DEFAULT_TIMEOUT_MS = 8000
-
 export interface RunEngineOptions {
   /** The engine to run. */
   engine: SearchEngine
@@ -29,6 +27,8 @@ export interface RunEngineOptions {
   query: string
   /** Result count to ask upstream for. */
   maxResults: number
+  /** The chat route of the model request this search serves, when known. */
+  llmProvider?: string
   /** Credential resolver, already bound to its owning context. */
   resolveApiKey: EngineContext['resolveApiKey']
   /** Optional per-call configuration override (the settings test page). */
@@ -55,10 +55,9 @@ export function resolveTimeout(
 ): number {
   const configured = storage.engineConfigs[engineId]?.timeout
   if (typeof configured === 'number' && configured > 0) return configured
-  const fallback = storage.defaultTimeout
-  return typeof fallback === 'number' && fallback > 0
-    ? fallback
-    : DEFAULT_TIMEOUT_MS
+  return storage.defaultTimeout > 0
+    ? storage.defaultTimeout
+    : DEFAULT_STORAGE.defaultTimeout
 }
 
 /**
@@ -101,7 +100,15 @@ function resolverFor(
 export async function runEngine(
   options: RunEngineOptions,
 ): Promise<EngineRunOutcome> {
-  const { engine, storage, query, maxResults, resolveApiKey, signal } = options
+  const {
+    engine,
+    storage,
+    query,
+    maxResults,
+    llmProvider,
+    resolveApiKey,
+    signal,
+  } = options
   const engineConfig =
     options.engineConfigOverride ?? storage.engineConfigs[engine.id] ?? {}
   const ctx: EngineContext = {
@@ -119,7 +126,11 @@ export async function runEngine(
 
   try {
     const result = await engine.search(
-      { query, maxResults },
+      {
+        query,
+        maxResults,
+        ...(llmProvider === undefined ? {} : { llmProvider }),
+      },
       ctx,
       deadline.signal,
     )

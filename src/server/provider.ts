@@ -10,7 +10,6 @@ import type {
   WebSearchResult,
 } from '../types.ts'
 import type { ConfigStore } from './config.ts'
-import { DEFAULT_STORAGE } from './domain.ts'
 import { engineChainReady } from './engines/index.ts'
 
 export const CUST_SEARCH_PROVIDER_ID = 'cust-search'
@@ -31,6 +30,7 @@ export interface ProviderOptions {
     storage: CustSearchStorage,
     query: string,
     maxResults: number,
+    llmProvider: string | undefined,
     signal?: AbortSignal,
   ) => Promise<{ ok: boolean; result?: WebSearchResult; error?: string }>
   logger?: {
@@ -136,10 +136,13 @@ export class CustSearchProvider implements WebSearchProvider {
     }
 
     const storage = this.options.config.read()
-    const order =
-      storage.enginesOrder.length > 0
-        ? storage.enginesOrder
-        : DEFAULT_STORAGE.enginesOrder
+    const order = storage.enginesOrder
+    if (order.length === 0) {
+      throw new WebError(
+        'No search engines are enabled for cust-search. Enable at least one engine in the Custom Web Search settings.',
+        'WEB_PROVIDER_ERROR',
+      )
+    }
     const maxResults = request.maxResults ?? 5
     const failures: string[] = []
 
@@ -161,6 +164,7 @@ export class CustSearchProvider implements WebSearchProvider {
         storage,
         request.query,
         maxResults,
+        request.llmProvider,
         signal,
       )
 
