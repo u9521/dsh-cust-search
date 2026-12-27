@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" width="36" height="36" fill="none" role="img" aria-label="Custom web search">
+  <!-- Glass: a translucent blue wash, so the lens reads as glass at any size. -->
+  <circle cx="14.625" cy="14.625" r="9.5625" fill="#2563EB" fill-opacity="0.16"/>
+
+  <!-- Ring: opens toward the handle (72.5° to 377.5°) so the two read as one object. -->
+  <path d="M17.5 23.74A9.5625 9.5625 0 1 1 23.74 17.5" fill="none" stroke="#3B82F6" stroke-width="2.53" stroke-linecap="round"/>
+
+  <!-- What the lens is looking at: three results, shortening downward. -->
+  <g stroke="#38BDF8" stroke-width="1.63" stroke-linecap="round">
+    <line x1="10.125" y1="11.53" x2="19.125" y2="11.53"/>
+    <line x1="10.125" y1="14.625" x2="16.875" y2="14.625"/>
+    <line x1="10.125" y1="17.72" x2="18.28" y2="17.72"/>
+  </g>
+
+  <!-- Handle: continues the ring's opening at the same 45°. -->
+  <line x1="21.66" y1="21.66" x2="29.81" y2="29.81" stroke="#38BDF8" stroke-width="3.38" stroke-linecap="round"/>
+</svg>
